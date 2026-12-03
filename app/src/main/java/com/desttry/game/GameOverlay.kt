@@ -29,6 +29,7 @@ class GameOverlay(context: Context) : View(context) {
     private var inventoryOpen = false
     private var wakeStarted = 0L
     private var mirrorEventStarted = 0L
+    private var panicStarted = 0L
     private var alarmOff = false
     private var drankWater = false
     private var hint = "Пора идти на кухню."
@@ -120,6 +121,18 @@ class GameOverlay(context: Context) : View(context) {
                 }
             }
             Stage.BEDROOM -> {
+                if (panicStarted > 0L) {
+                    val panicElapsed = System.currentTimeMillis() - panicStarted
+                    if (panicElapsed < 5200L) {
+                        val pulse = (kotlin.math.sin(panicElapsed / 155.0) * .5 + .5).toFloat()
+                        paint.color = Color.argb((18 + pulse * 34).toInt(), 95, 4, 8)
+                        canvas.drawRect(0f, 0f, w, h, paint)
+                        text(canvas, "СЕРДЦЕ БЬЁТСЯ СЛИШКОМ БЫСТРО", w * .5f, h * .93f, 12f, Color.rgb(205, 155, 150))
+                        postInvalidateDelayed(45)
+                    } else {
+                        panicStarted = 0L
+                    }
+                }
                 text(canvas, "СПАЛЬНЯ", w * .5f, h * .08f, 15f, Color.LTGRAY)
                 panel(canvas, RectF(w * .34f, h * .12f, w * .66f, h * .20f), 125)
                 text(canvas, hint, w * .5f, h * .17f, 14f)
@@ -218,7 +231,8 @@ class GameOverlay(context: Context) : View(context) {
                         Stage.MIRROR_EVENT -> if (System.currentTimeMillis() - mirrorEventStarted >= 2800L) {
                             MainActivity.nativeEscapeMirror()
                             stage = Stage.BEDROOM
-                            hint = "Дверь ванной захлопнулась. Сердце бешено колотится. Вернитесь в спальню."
+                            panicStarted = System.currentTimeMillis()
+                            hint = "Дверь ванной захлопнулась. Не оборачивайтесь. Осмотритесь в спальне."
                         }
                         else -> Unit
                     }
