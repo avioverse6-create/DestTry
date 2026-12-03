@@ -20,8 +20,13 @@ class GameOverlay(context: Context) : View(context) {
     private var lastY = 0f
     private var moveX = 0f
     private var moveY = 0f
-    private var joystickActive = false
-    private var lookActive = false
+    private var joystickPointerId = MotionEvent.INVALID_POINTER_ID
+    private var lookPointerId = MotionEvent.INVALID_POINTER_ID
+    private var joystickOriginX = 0f
+    private var joystickOriginY = 0f
+    private var lookLastX = 0f
+    private var lookLastY = 0f
+    private var inventoryOpen = false
     private var wakeStarted = 0L
     private var alarmOff = false
     private var drankWater = false
@@ -108,17 +113,40 @@ class GameOverlay(context: Context) : View(context) {
         }
     }
 
+    private fun beginGameplayPointer(event: MotionEvent, index: Int) {
+        val x = event.getX(index)
+        val y = event.getY(index)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val id = event.getPointerId(index)
+        if (x < w * .32f && y > h * .48f && joystickPointerId == MotionEvent.INVALID_POINTER_ID) {
+            joystickPointerId = id
+            joystickOriginX = x
+            joystickOriginY = y
+            moveX = 0f
+            moveY = 0f
+        } else if (x >= w * .55f && y > h * .25f && lookPointerId == MotionEvent.INVALID_POINTER_ID) {
+            lookPointerId = id
+            lookLastX = x
+            lookLastY = y
+        }
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val w = width.toFloat()
         val h = height.toFloat()
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = event.x; downY = event.y
-                lastX = event.x; lastY = event.y
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val index = event.actionIndex
                 if (stage == Stage.BEDROOM) {
-                    joystickActive = event.x < w * .32f && event.y > h * .48f
-                    lookActive = event.x >= w * .55f && event.y > h * .25f
-                } else {
+                    val x = event.getX(index)
+                    val y = event.getY(index)
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN && x > w * .87f && y < h * .22f) {
+                        inventoryOpen = !inventoryOpen
+                    } else if (!inventoryOpen) {
+                        beginGameplayPointer(event, index)
+                    }
+                } else if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     when (stage) {
                         Stage.MENU -> if (event.y in (h * .55f)..(h * .74f)) stage = Stage.WARNING
                         Stage.WARNING -> if (event.y in (h * .66f)..(h * .84f)) {
@@ -143,23 +171,44 @@ class GameOverlay(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                val dx = (event.x - lastX) / (w * .12f)
-                val dy = (lastY - event.y) / (h * .12f)
-                if (joystickActive) {
-                    moveX = ((event.x - downX) / (h * .13f)).coerceIn(-1f, 1f)
-                    moveY = ((downY - event.y) / (h * .13f)).coerceIn(-1f, 1f)
-                    MainActivity.nativeSetPlayerInput(moveX, moveY, 0f, 0f)
+                var lookDx = 0f
+                var lookDy = 0f
+                for (i in 0 until event.pointerCount) {
+                    val id = event.getPointerId(i)
+                    val x = event.getX(i)
+                    val y = event.getY(i)
+                    if (id == joystickPointerId) {
+                        moveX = ((x - joystickOriginX) / (h * .13f)).coerceIn(-1f, 1f)
+                        moveY = ((joystickOriginY - y) / (h * .13f)).coerceIn(-1f, 1f)
+                    } else if (id == lookPointerId) {
+                        lookDx += ((x - lookLastX) / (w * .12f)).coerceIn(-1f, 1f)
+                        lookDy += ((lookLastY - y) / (h * .12f)).coerceIn(-1f, 1f)
+                        lookLastX = x
+                        lookLastY = y
+                    }
                 }
-                if (lookActive) MainActivity.nativeSetPlayerInput(0f, 0f, dx.coerceIn(-1f, 1f), dy.coerceIn(-1f, 1f))
-                lastX = event.x; lastY = event.y
+                MainActivity.nativeSetPlayerInput(moveX, moveY, lookDx, lookDy)
                 invalidate()
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                joystickActive = false
-                lookActive = false
-                moveX = 0f; moveY = 0f
-                MainActivity.nativeSetPlayerInput(0f, 0f, 0f, 0f)
+            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val index = event.actionIndex.coerceIn(0, event.pointerCount - 1)
+                val releasedId = if (event.pointerCount > 0) event.getPointerId(index) else MotionEvent.INVALID_POINTER_ID
+                if (releasedId == joystickPointerId || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    joystickPointerId = MotionEvent.INVALID_POINTER_ID
+                    moveX = 0f
+                    moveY = 0f
+                }
+                if (releasedId == lookPointerId || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    lookPointerId = MotionEvent.INVALID_POINTER_ID
+                }
+                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    joystickPointerId = MotionEvent.INVALID_POINTER_ID
+                    lookPointerId = MotionEvent.INVALID_POINTER_ID
+                    moveX = 0f
+                    moveY = 0f
+                }
+                MainActivity.nativeSetPlayerInput(moveX, moveY, 0f, 0f)
                 invalidate()
                 return true
             }
