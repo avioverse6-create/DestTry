@@ -342,6 +342,16 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEndSe
  blackoutMode=true;
  televisionOn=true;
 }
+extern "C" JNIEXPORT jfloat JNICALL Java_com_desttry_game_MainActivity_nativeGetStorageBearing(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ if(!blackoutMode) return 999.0f;
+ const float dx=-6.0f-cameraX;
+ const float dz=-15.0f-cameraZ;
+ float bearing=std::atan2(dx,-dz)-yaw;
+ while(bearing>3.14159265f) bearing-=6.2831853f;
+ while(bearing< -3.14159265f) bearing+=6.2831853f;
+ return bearing;
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeUseMedication(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
  if(!equipmentCollected) return 17;
