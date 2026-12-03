@@ -6,24 +6,22 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import android.content.pm.ActivityInfo
-import android.view.MotionEvent
+import android.widget.FrameLayout
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 class MainActivity : Activity() {
     private lateinit var gameView: GLSurfaceView
+    private lateinit var overlay: GameOverlay
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         )
 
         gameView = GLSurfaceView(this).apply {
@@ -32,12 +30,16 @@ class MainActivity : Activity() {
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             preserveEGLContextOnPause = true
         }
-        setContentView(gameView)
+        overlay = GameOverlay(this)
+        val root = FrameLayout(this)
+        root.addView(gameView, FrameLayout.LayoutParams(-1, -1))
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
     }
 
     override fun onPause() {
-        super.onPause()
         if (::gameView.isInitialized) gameView.onPause()
+        super.onPause()
     }
 
     override fun onResume() {
@@ -56,5 +58,6 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeSurfaceCreated()
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)
         @JvmStatic private external fun nativeRenderFrame()
+        @JvmStatic external fun nativeSetPlayerInput(x: Float, y: Float, lookX: Float, lookY: Float)
     }
 }
