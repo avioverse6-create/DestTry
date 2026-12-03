@@ -17,6 +17,8 @@ float yaw = 0.0f, pitch = 0.0f;
 float lastFrame = 0.0f;
 std::mutex stateMutex;
 bool hallwayLightOn = false;
+bool kitchenTapOn = false;
+int kitchenWaterIndex = -1;
 int hallwayLampIndex = -1;
 int hallwaySwitchIndex = -1;
 
@@ -151,6 +153,8 @@ void createRoom(){
  // A small sink basin and tap on the worktop.
  addItem(-1.75f,1.81f,-16.4f,.62f,.035f,.34f,{.52f,.53f,.50f,1});
  addItem(-1.75f,1.96f,-16.58f,.045f,.28f,.045f,{.48f,.50f,.49f,1});
+ // A narrow water stream is kept in the static scene buffer and recolored on interaction.
+ kitchenWaterIndex=addItem(-1.75f,1.65f,-16.42f,.025f,.22f,.025f,{.035f,.04f,.045f,1});
 }
 void drawCube(const DrawItem&i,const Mat4&vp){
  glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data()); glUniform1f(hallLightLocation,hallwayLightOn?1.0f:0.0f);
@@ -198,20 +202,33 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPl
  pitch=std::clamp(pitch-std::clamp(ly,-1.0f,1.0f)*.04f,-.85f,.85f);
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_com_desttry_game_MainActivity_nativeInteract(JNIEnv*,jclass){
- // The hallway switch can only be used when the player is standing beside it.
+extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInteract(JNIEnv*,jclass){
+ // Return codes let the touch UI show a context-specific response without reading render state.
  std::lock_guard<std::mutex> stateLock(stateMutex);
- if(cameraZ < -7.45f || cameraZ > -5.75f || cameraX > -0.42f) return JNI_FALSE;
- hallwayLightOn=!hallwayLightOn;
- if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size())){
-  room[hallwayLampIndex].color = hallwayLightOn
-   ? std::array<float,4>{.95f,.72f,.43f,1.0f}
-   : std::array<float,4>{.24f,.20f,.17f,1.0f};
+ if(cameraZ >= -7.45f && cameraZ <= -5.75f && cameraX <= -0.42f){
+  hallwayLightOn=!hallwayLightOn;
+  if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size())){
+   room[hallwayLampIndex].color = hallwayLightOn
+    ? std::array<float,4>{.95f,.72f,.43f,1.0f}
+    : std::array<float,4>{.24f,.20f,.17f,1.0f};
+  }
+  if(hallwaySwitchIndex>=0 && hallwaySwitchIndex<static_cast<int>(room.size())){
+   room[hallwaySwitchIndex].color = hallwayLightOn
+    ? std::array<float,4>{.72f,.48f,.20f,1.0f}
+    : std::array<float,4>{.34f,.32f,.28f,1.0f};
+  }
+  return 1; // hallway light
  }
- if(hallwaySwitchIndex>=0 && hallwaySwitchIndex<static_cast<int>(room.size())){
-  room[hallwaySwitchIndex].color = hallwayLightOn
-   ? std::array<float,4>{.72f,.48f,.20f,1.0f}
-   : std::array<float,4>{.34f,.32f,.28f,1.0f};
+ // The kitchen tap is reachable from the sink side of the worktop.
+ if(cameraZ >= -17.2f && cameraZ <= -15.25f &&
+    cameraX >= -2.55f && cameraX <= -0.85f){
+  kitchenTapOn=!kitchenTapOn;
+  if(kitchenWaterIndex>=0 && kitchenWaterIndex<static_cast<int>(room.size())){
+   room[kitchenWaterIndex].color = kitchenTapOn
+    ? std::array<float,4>{.20f,.48f,.62f,1.0f}
+    : std::array<float,4>{.035f,.04f,.045f,1.0f};
+  }
+  return 2; // kitchen tap
  }
- return JNI_TRUE;
+ return 0;
 }
