@@ -29,6 +29,8 @@ class GameOverlay(context: Context) : View(context) {
     private var inventoryOpen = false
     private var equipmentCollected = false
     private var flashlightOn = false
+    private var selectedInventoryItem = -1
+    private var medicationUsed = false
     private var wakeStarted = 0L
     private var mirrorEventStarted = 0L
     private var panicStarted = 0L
@@ -198,20 +200,28 @@ class GameOverlay(context: Context) : View(context) {
                         if (flashlightOn) Color.rgb(255, 225, 155) else Color.LTGRAY)
                 }
                 if (inventoryOpen) {
-                    panel(canvas, RectF(w * .66f, h * .22f, w * .96f, h * .68f), 235)
+                    panel(canvas, RectF(w * .66f, h * .22f, w * .96f, h * .78f), 235)
                     text(canvas, "КАРМАНЫ", w * .81f, h * .32f, 16f)
                     if (equipmentCollected) {
-                        text(canvas, "ПИСТОЛЕТ", w * .81f, h * .41f, 13f, Color.LTGRAY)
-                        text(canvas, "ПАТРОНЫ", w * .81f, h * .46f, 13f, Color.LTGRAY)
-                        text(canvas, "ФОНАРИК", w * .81f, h * .51f, 13f, Color.LTGRAY)
-                        text(canvas, "ЛЕКАРСТВО", w * .81f, h * .56f, 13f, Color.LTGRAY)
-                        text(canvas, "СИГАРЕТЫ", w * .81f, h * .61f, 13f, Color.LTGRAY)
+                        val itemLabels = listOf("ПИСТОЛЕТ", "ПАТРОНЫ", "ФОНАРИК",
+                            if (medicationUsed) "ЛЕКАРСТВО — ПУСТО" else "ЛЕКАРСТВО", "СИГАРЕТЫ")
+                        for (i in itemLabels.indices) {
+                            val rowY = h * (0.405f + i * 0.055f)
+                            if (selectedInventoryItem == i) {
+                                paint.color = Color.argb(150, 100, 92, 75)
+                                canvas.drawRoundRect(RectF(w * .69f, rowY - h * .027f,
+                                    w * .93f, rowY + h * .018f), 7f, 7f, paint)
+                            }
+                            text(canvas, itemLabels[i], w * .81f, rowY, 12f,
+                                if (selectedInventoryItem == i) Color.WHITE else Color.LTGRAY)
+                        }
+                        button(canvas, RectF(w * .70f, h * .69f, w * .92f, h * .755f), "ИСПОЛЬЗОВАТЬ", 11f)
                     } else {
                         text(canvas, "Пока пусто", w * .81f, h * .44f, 14f, Color.LTGRAY)
                         text(canvas, "Предметы появятся", w * .81f, h * .50f, 12f, Color.LTGRAY)
                         text(canvas, "здесь после подбора.", w * .81f, h * .55f, 12f, Color.LTGRAY)
                     }
-                    text(canvas, "КОСНИТЕСЬ ≡, ЧТОБЫ ЗАКРЫТЬ", w * .81f, h * .63f, 9f, Color.GRAY)
+                    text(canvas, "КОСНИТЕСЬ ≡, ЧТОБЫ ЗАКРЫТЬ", w * .81f, h * .765f, 8f, Color.GRAY)
                 }
                 paint.color = Color.argb(65, 230, 230, 240)
                 paint.style = Paint.Style.STROKE
@@ -255,6 +265,25 @@ class GameOverlay(context: Context) : View(context) {
                     val y = event.getY(index)
                     if (event.actionMasked == MotionEvent.ACTION_DOWN && x > w * .87f && y < h * .22f) {
                         inventoryOpen = !inventoryOpen
+                    } else if (event.actionMasked == MotionEvent.ACTION_DOWN && inventoryOpen &&
+                        x >= w * .68f && x <= w * .94f && y >= h * .37f && y <= h * .67f) {
+                        selectedInventoryItem = ((y / h - .377f) / .055f).toInt().coerceIn(0, 4)
+                        hint = "Выбран предмет: " + listOf("пистолет", "патроны", "фонарик", "лекарство", "сигареты")[selectedInventoryItem]
+                    } else if (event.actionMasked == MotionEvent.ACTION_DOWN && inventoryOpen &&
+                        x >= w * .68f && x <= w * .94f && y >= h * .68f && y <= h * .77f) {
+                        if (selectedInventoryItem == 3) {
+                            when (MainActivity.nativeUseMedication()) {
+                                15 -> {
+                                    medicationUsed = true
+                                    selectedInventoryItem = -1
+                                    hint = "Вы приняли препарат. Звон в голове стал тише."
+                                }
+                                16 -> hint = "Вы уже приняли это лекарство."
+                                else -> hint = "Лекарства нет в инвентаре."
+                            }
+                        } else {
+                            hint = "Выберите лекарство, чтобы использовать его."
+                        }
                     } else if (event.actionMasked == MotionEvent.ACTION_DOWN &&
                         x >= w * .75f && x <= w * .88f && y < h * .22f) {
                         when (MainActivity.nativeToggleFlashlight()) {
@@ -284,7 +313,7 @@ class GameOverlay(context: Context) : View(context) {
                                     stage = Stage.SICKNESS
                                     "Вы забрали вещи. Внезапно вам становится плохо…"
                                 }
-                                13 -> "Автомат щёлкнул. Электричество вернулось, но дом изменился."
+                                13 -> "Автомат щёлкнул. Электричество вернулось. Откройте инвентарь, выберите лекарство и нажмите «Использовать»."
                                 14 -> "Электричество уже работает."
                                 else -> "Рядом нет предмета, с которым можно взаимодействовать."
                             }
