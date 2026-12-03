@@ -140,8 +140,8 @@ void createRoom(){
  addItem(5.65f,.66f,-8.55f,.58f,.12f,.62f,{.85f,.84f,.80f,1});
  addItem(6.82f,2.02f,-9.15f,.035f,.92f,1.08f,{.045f,.055f,.065f,1});
  addItem(6.78f,2.02f,-9.15f,.025f,1.04f,1.20f,{.32f,.27f,.22f,1});
- // The Observer is initially blended into the dark mirror; interaction reveals its cable-like silhouette.
- const std::array<float,4> mirrorDark{.045f,.055f,.065f,1.0f};
+ // The Observer is initially blended into the bathroom wall; interaction reveals its cable-like silhouette in front of the mirror.
+ const std::array<float,4> mirrorDark{.27f,.25f,.23f,1.0f};
  observerPartIndices[0]=addItem(6.48f,2.12f,-9.15f,.34f,.42f,.22f,mirrorDark); // head
  observerPartIndices[1]=addItem(6.48f,1.35f,-9.15f,.38f,1.05f,.24f,mirrorDark); // torso
  observerPartIndices[2]=addItem(6.48f,1.63f,-9.48f,.055f,.88f,.055f,mirrorDark); // left cable
@@ -257,7 +257,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInter
  // Looking closely into the bathroom mirror triggers the first Observer manifestation.
  if(cameraX >= 5.15f && cameraZ >= -10.15f && cameraZ <= -8.2f){
   observerVisible=!observerVisible;
-  const std::array<float,4> hidden{.045f,.055f,.065f,1.0f};
+  const std::array<float,4> hidden{.27f,.25f,.23f,1.0f};
   const std::array<float,4> revealed{.008f,.009f,.012f,1.0f};
   for(size_t i=0;i<observerPartIndices.size();++i){
    const int index=observerPartIndices[i];
