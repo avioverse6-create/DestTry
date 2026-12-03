@@ -322,7 +322,6 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
  if(redCactusAwake && !redCactusDead){
   redCactusClock+=dt; redCactusTeleportClock+=dt;
   if(redCactusTeleportClock>=13.0f){ redCactusTeleportClock=0.0f; redCactusTarget=(redCactusTarget+1)%4; redCactusX=std::array<float,4>{0.0f,0.0f,-1.55f,1.55f}[static_cast<size_t>(redCactusTarget)]; redCactusZ=std::array<float,4>{-5.7f,-10.9f,-14.1f,-15.0f}[static_cast<size_t>(redCactusTarget)]; redCactusRelocated=true; }
-  const std::array<std::array<float,2>,4> route{{{{0.0f,-5.7f}},{{0.0f,-10.9f}},{{-1.55f,-14.1f}},{{1.55f,-15.0f}}}};
   // The entity relocates between fixed patrol anchors instead of walking through the player's view.
   const float dangerDx=redCactusX-cameraX,dangerDz=redCactusZ-cameraZ;
   const float dangerDistance=std::sqrt(dangerDx*dangerDx+dangerDz*dangerDz);
