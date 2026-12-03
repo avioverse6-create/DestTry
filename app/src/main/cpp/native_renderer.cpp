@@ -120,7 +120,24 @@ void createRoom(){
  addItem(.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
  addItem(0,-.12f,-8,2.2f,.24f,8.0f,{.16f,.125f,.10f,1});
  addItem(-1.05f,1.65f,-8,.18f,3.3f,8.0f,{.24f,.19f,.15f,1});
- addItem(1.05f,1.65f,-8,.18f,3.3f,8.0f,{.24f,.19f,.15f,1});
+ // The right hallway wall has a real opening into the connected bathroom.
+ addItem(1.05f,1.65f,-5.85f,.18f,3.3f,3.7f,{.24f,.19f,.15f,1});
+ addItem(1.05f,1.65f,-11.55f,.18f,3.3f,.9f,{.24f,.19f,.15f,1});
+ // Bathroom floor and enclosing walls, connected through the hallway opening.
+ addItem(4.0f,-.12f,-9.5f,5.9f,.24f,3.9f,{.22f,.20f,.18f,1});
+ addItem(4.0f,1.65f,-7.55f,5.9f,3.3f,.18f,{.31f,.29f,.26f,1});
+ addItem(4.0f,1.65f,-11.45f,5.9f,3.3f,.18f,{.31f,.29f,.26f,1});
+ addItem(6.95f,1.65f,-9.5f,.18f,3.3f,3.9f,{.27f,.25f,.23f,1});
+ // Bathroom furniture blockout: bathtub, vanity, toilet and a framed mirror.
+ addItem(5.55f,.42f,-10.55f,2.1f,.72f,.72f,{.72f,.70f,.65f,1});
+ addItem(5.55f,.80f,-10.55f,2.0f,.08f,.68f,{.82f,.81f,.77f,1});
+ addItem(2.15f,.48f,-10.55f,1.05f,.96f,.62f,{.34f,.27f,.21f,1});
+ addItem(2.15f,1.00f,-10.55f,1.12f,.10f,.68f,{.78f,.76f,.70f,1});
+ addItem(2.15f,1.12f,-10.55f,.38f,.16f,.22f,{.76f,.77f,.74f,1});
+ addItem(5.65f,.34f,-8.55f,.72f,.58f,.78f,{.78f,.77f,.73f,1});
+ addItem(5.65f,.66f,-8.55f,.58f,.12f,.62f,{.85f,.84f,.80f,1});
+ addItem(6.82f,2.02f,-9.15f,.035f,.92f,1.08f,{.045f,.055f,.065f,1});
+ addItem(6.78f,2.02f,-9.15f,.025f,1.04f,1.20f,{.32f,.27f,.22f,1});
  addItem(0,3.3f,-8,2.2f,.18f,8.0f,{.12f,.105f,.095f,1});
  // Hall runner, framed family photographs and warm ceiling fixtures.
  addItem(0,.015f,-8.0f,1.05f,.025f,5.8f,{.25f,.16f,.12f,1});
@@ -187,8 +204,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
  cameraZ+=(rightZ*moveX+forwardZ*moveY)*1.8f*dt;
  cameraZ=std::clamp(cameraZ,-17.2f,3.45f);
  // Simple room-aware bounds keep the player inside the connected bedroom, hall and kitchen.
- float sideLimit = cameraZ > -4.25f ? 3.45f : (cameraZ > -12.1f ? .72f : 2.45f);
- cameraX=std::clamp(cameraX,-sideLimit,sideLimit);
+ // The corridor opens to the right only across the bathroom doorway.
+ if(cameraZ < -7.65f && cameraZ > -11.25f){
+  cameraX=std::clamp(cameraX,-.72f,5.75f);
+ }else{
+  float sideLimit = cameraZ > -4.25f ? 3.45f : (cameraZ > -12.1f ? .72f : 2.45f);
+  cameraX=std::clamp(cameraX,-sideLimit,sideLimit);
+ }
+ // Once inside the bathroom, keep the player between its front and rear walls.
+ if(cameraX > 1.15f) cameraZ=std::clamp(cameraZ,-11.05f,-7.85f);
  glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT); glUseProgram(program);
  GLint vp[4]={0,0,1,1}; glGetIntegerv(GL_VIEWPORT,vp);
  Mat4 proj=perspective(1.12f,static_cast<float>(vp[2])/static_cast<float>(std::max(vp[3],1)),.08f,40.0f);
