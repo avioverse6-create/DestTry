@@ -293,11 +293,13 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInter
    for(size_t i=0;i<equipmentIndices.size();++i){
     const int index=equipmentIndices[i];
     if(index>=0 && index<static_cast<int>(room.size())){
-     const std::array<std::array<float,4>,5> colors{{
-      {{.025f,.028f,.035f,1.0f}},{{.82f,.76f,.58f,1.0f}},{{.42f,.62f,.34f,1.0f}},
-      {{.58f,.52f,.42f,1.0f}},{{.36f,.25f,.18f,1.0f}}
-     }};
-     room[index].color=colors[i];
+     switch(i){
+      case 0: room[index].color={.025f,.028f,.035f,1.0f}; break;
+      case 1: room[index].color={.82f,.76f,.58f,1.0f}; break;
+      case 2: room[index].color={.42f,.62f,.34f,1.0f}; break;
+      case 3: room[index].color={.58f,.52f,.42f,1.0f}; break;
+      default: room[index].color={.36f,.25f,.18f,1.0f}; break;
+     }
     }
    }
    return 9;
