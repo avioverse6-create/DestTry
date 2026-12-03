@@ -65,5 +65,6 @@ class MainActivity : Activity() {
         @JvmStatic external fun nativeBeginSecondWake()
         @JvmStatic external fun nativeEndSecondWake()
         @JvmStatic external fun nativeUseMedication(): Int
+        @JvmStatic external fun nativeGetStorageBearing(): Float
     }
 }
