@@ -101,6 +101,14 @@ class GameOverlay(context: Context) : View(context) {
                 paint.color = Color.argb(125, 12, 14, 18)
                 canvas.drawCircle(w * .94f, h * .12f, h * .055f, paint)
                 text(canvas, "≡", w * .94f, h * .14f, 25f)
+                if (inventoryOpen) {
+                    panel(canvas, RectF(w * .66f, h * .22f, w * .96f, h * .68f), 235)
+                    text(canvas, "КАРМАНЫ", w * .81f, h * .32f, 16f)
+                    text(canvas, "Пока пусто", w * .81f, h * .44f, 14f, Color.LTGRAY)
+                    text(canvas, "Предметы появятся", w * .81f, h * .50f, 12f, Color.LTGRAY)
+                    text(canvas, "здесь после подбора.", w * .81f, h * .55f, 12f, Color.LTGRAY)
+                    text(canvas, "КОСНИТЕСЬ ≡, ЧТОБЫ ЗАКРЫТЬ", w * .81f, h * .63f, 9f, Color.GRAY)
+                }
                 paint.color = Color.argb(65, 230, 230, 240)
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 3f
