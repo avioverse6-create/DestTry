@@ -14,6 +14,9 @@ float moveX = 0.0f, moveY = 0.0f;
 float cameraX = 0.0f, cameraY = 1.58f, cameraZ = 3.2f;
 float yaw = 0.0f, pitch = 0.0f;
 float lastFrame = 0.0f;
+bool hallwayLightOn = false;
+int hallwayLampIndex = -1;
+int hallwaySwitchIndex = -1;
 
 struct Vec3 { float x,y,z; };
 using Mat4 = std::array<float,16>;
@@ -85,7 +88,7 @@ void addCube(std::vector<float>&v,float x,float y,float z,float sx,float sy,floa
 struct DrawItem{float x,y,z,sx,sy,sz; std::array<float,4> color; GLint firstVertex=0;};
 std::vector<float> sceneVertices;
 std::vector<DrawItem> room;
-void addItem(float x,float y,float z,float sx,float sy,float sz,std::array<float,4> c){room.push_back({x,y,z,sx,sy,sz,c,0});}
+int addItem(float x,float y,float z,float sx,float sy,float sz,std::array<float,4> c){room.push_back({x,y,z,sx,sy,sz,c,0}); return static_cast<int>(room.size()-1);}
 void createRoom(){
  // One coherent bedroom blockout: floor, four walls, bed, bedside table and 03:33 alarm clock.
  addItem(0,-.12f,0,8,.24f,8,{.20f,.16f,.13f,1});
@@ -116,7 +119,9 @@ void createRoom(){
  addItem(-.895f,2.0f,-6.0f,.02f,.58f,.76f,{.34f,.29f,.22f,1});
  addItem( .92f,2.0f,-9.0f,.035f,.72f,.92f,{.12f,.075f,.05f,1});
  addItem( .895f,2.0f,-9.0f,.02f,.58f,.76f,{.28f,.24f,.20f,1});
- addItem(0,3.12f,-7.0f,.42f,.08f,.52f,{.72f,.55f,.34f,1});
+ hallwayLampIndex=addItem(0,3.12f,-7.0f,.42f,.08f,.52f,{.24f,.20f,.17f,1});
+ hallwaySwitchIndex=addItem(-.94f,1.42f,-6.7f,.035f,.25f,.18f,{.34f,.32f,.28f,1});
+ addItem(-.915f,1.42f,-6.7f,.018f,.09f,.055f,{.10f,.10f,.09f,1});
  addItem(0,3.12f,-10.4f,.42f,.08f,.52f,{.72f,.55f,.34f,1});
  // Opening into a compact kitchen at the end of the hall.
  addItem(-2.0f,1.65f,-12,2.0f,3.3f,.18f,{.28f,.22f,.18f,1});
@@ -182,4 +187,21 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPl
  moveX=std::clamp(x,-1.0f,1.0f); moveY=std::clamp(y,-1.0f,1.0f);
  yaw+=std::clamp(lx,-1.0f,1.0f)*.055f;
  pitch=std::clamp(pitch-std::clamp(ly,-1.0f,1.0f)*.04f,-.85f,.85f);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_desttry_game_MainActivity_nativeInteract(JNIEnv*,jclass){
+ // The hallway switch can only be used when the player is standing beside it.
+ if(cameraZ < -7.45f || cameraZ > -5.75f || cameraX > -0.42f) return JNI_FALSE;
+ hallwayLightOn=!hallwayLightOn;
+ if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size())){
+  room[hallwayLampIndex].color = hallwayLightOn
+   ? std::array<float,4>{.95f,.72f,.43f,1.0f}
+   : std::array<float,4>{.24f,.20f,.17f,1.0f};
+ }
+ if(hallwaySwitchIndex>=0 && hallwaySwitchIndex<static_cast<int>(room.size())){
+  room[hallwaySwitchIndex].color = hallwayLightOn
+   ? std::array<float,4>{.72f,.48f,.20f,1.0f}
+   : std::array<float,4>{.34f,.32f,.28f,1.0f};
+ }
+ return JNI_TRUE;
 }
