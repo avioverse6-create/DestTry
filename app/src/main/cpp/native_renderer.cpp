@@ -10,7 +10,7 @@
 
 namespace {
 GLuint program = 0, vao = 0, vbo = 0;
-GLint mvpLocation = -1, colorLocation = -1, hallLightLocation = -1, flashlightLocation = -1, cameraPositionLocation = -1, cameraForwardLocation = -1, blackoutLocation = -1, tvGlowLocation = -1;
+GLint mvpLocation = -1, modelLocation = -1, colorLocation = -1, hallLightLocation = -1, flashlightLocation = -1, cameraPositionLocation = -1, cameraForwardLocation = -1, blackoutLocation = -1, tvGlowLocation = -1;
 float moveX = 0.0f, moveY = 0.0f;
 float cameraX = 0.0f, cameraY = 1.58f, cameraZ = 3.2f;
 float yaw = 0.0f, pitch = 0.0f;
@@ -26,6 +26,12 @@ bool blackoutMode = false;
 bool televisionOn = false;
 bool medicationUsed = false;
 bool powerRestored = false;
+bool redCactusAwake = false;
+bool redCactusDead = false;
+float redCactusX = 0.0f, redCactusZ = -8.0f, redCactusClock = 0.0f, redCactusTeleportClock = 0.0f;
+int redCactusTarget = 0;
+bool redCactusRelocated = false;
+std::array<int,12> redCactusParts{-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 int televisionScreenIndex = -1;
 int electricalPanelIndex = -1;
 int breakerHandleIndex = -1;
@@ -47,9 +53,10 @@ constexpr const char* kVertexShader = R"(
 layout(location=0) in vec3 aPosition;
 layout(location=1) in vec3 aNormal;
 uniform mat4 uMVP;
+uniform mat4 uModel;
 out vec3 vNormal;
 out vec3 vWorldPosition;
-void main(){ gl_Position=uMVP*vec4(aPosition,1.0); vNormal=aNormal; vWorldPosition=aPosition; }
+void main(){ vec4 world=uModel*vec4(aPosition,1.0); gl_Position=uMVP*world; vNormal=mat3(uModel)*aNormal; vWorldPosition=world.xyz; }
 )";
 constexpr const char* kFragmentShader = R"(
 #version 300 es
@@ -249,9 +256,26 @@ void createRoom(){
  addItem(-1.75f,1.96f,-16.58f,.045f,.28f,.045f,{.48f,.50f,.49f,1});
  // A narrow water stream is kept in the static scene buffer and recolored on interaction.
  kitchenWaterIndex=addItem(-1.75f,1.65f,-16.42f,.025f,.22f,.025f,{.035f,.04f,.045f,1});
+ // Red Cactus: articulated-looking silhouette built from separate meshes, kept hidden until the power is restored and medication is used.
+ redCactusParts[0]=addItem(0,1.0f,0,.42f,1.48f,.30f,{.012f,.014f,.018f,1});
+ redCactusParts[1]=addItem(0,2.02f,0,.62f,.62f,.48f,{.62f,.025f,.035f,1});
+ redCactusParts[2]=addItem(-.18f,2.10f,.245f,.09f,.12f,.025f,{.006f,.006f,.008f,1});
+ redCactusParts[3]=addItem(0,2.10f,.255f,.09f,.12f,.025f,{.006f,.006f,.008f,1});
+ redCactusParts[4]=addItem(.18f,2.10f,.245f,.09f,.12f,.025f,{.006f,.006f,.008f,1});
+ redCactusParts[5]=addItem(0,1.88f,.255f,.25f,.10f,.03f,{.002f,.002f,.003f,1});
+ redCactusParts[6]=addItem(-.34f,1.10f,0,.48f,.12f,.12f,{.008f,.009f,.012f,1});
+ redCactusParts[7]=addItem(.34f,1.10f,0,.48f,.12f,.12f,{.008f,.009f,.012f,1});
+ redCactusParts[8]=addItem(-.27f,1.72f,0,.12f,.62f,.14f,{.008f,.009f,.012f,1});
+ redCactusParts[9]=addItem(.27f,1.72f,0,.12f,.62f,.14f,{.008f,.009f,.012f,1});
+ redCactusParts[10]=addItem(-.52f,1.45f,0,.38f,.10f,.10f,{.008f,.009f,.012f,1});
+ redCactusParts[11]=addItem(.52f,1.45f,0,.38f,.10f,.10f,{.008f,.009f,.012f,1});
+ for(const int index:redCactusParts) if(index>=0 && index<static_cast<int>(room.size())) room[index].color={.001f,.001f,.002f,1.0f};
 }
-void drawCube(const DrawItem&i,const Mat4&vp){
- glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data()); glUniform1f(hallLightLocation,hallwayLightOn?1.0f:0.0f);
+Mat4 identityMatrix(){ Mat4 m{}; m[0]=m[5]=m[10]=m[15]=1.0f; return m; }
+Mat4 translationMatrix(float x,float y,float z){ Mat4 m=identityMatrix(); m[12]=x; m[13]=y; m[14]=z; return m; }
+void drawCube(const DrawItem&i,const Mat4&vp,const Mat4&model=identityMatrix()){
+ glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data());
+ glUniformMatrix4fv(modelLocation,1,GL_FALSE,model.data()); glUniform4fv(colorLocation,1,i.color.data()); glUniform1f(hallLightLocation,hallwayLightOn?1.0f:0.0f);
  glUniform1f(flashlightLocation,flashlightOn?1.0f:0.0f);
  glUniform3f(cameraPositionLocation,cameraX,cameraY,cameraZ);
  glUniform3f(cameraForwardLocation,std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
@@ -263,7 +287,7 @@ void createPipeline(){
  GLuint vs=compileShader(GL_VERTEX_SHADER,kVertexShader),fs=compileShader(GL_FRAGMENT_SHADER,kFragmentShader); if(!vs||!fs)return;
  program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program); glDeleteShader(vs); glDeleteShader(fs);
  GLint ok=GL_FALSE; glGetProgramiv(program,GL_LINK_STATUS,&ok); if(ok!=GL_TRUE){glDeleteProgram(program);program=0;return;}
- mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor"); hallLightLocation=glGetUniformLocation(program,"uHallLightOn"); flashlightLocation=glGetUniformLocation(program,"uFlashlightOn"); cameraPositionLocation=glGetUniformLocation(program,"uCameraPosition"); cameraForwardLocation=glGetUniformLocation(program,"uCameraForward"); blackoutLocation=glGetUniformLocation(program,"uBlackout"); tvGlowLocation=glGetUniformLocation(program,"uTvOn");
+ mvpLocation=glGetUniformLocation(program,"uMVP"); modelLocation=glGetUniformLocation(program,"uModel"); colorLocation=glGetUniformLocation(program,"uColor"); hallLightLocation=glGetUniformLocation(program,"uHallLightOn"); flashlightLocation=glGetUniformLocation(program,"uFlashlightOn"); cameraPositionLocation=glGetUniformLocation(program,"uCameraPosition"); cameraForwardLocation=glGetUniformLocation(program,"uCameraForward"); blackoutLocation=glGetUniformLocation(program,"uBlackout"); tvGlowLocation=glGetUniformLocation(program,"uTvOn");
  glGenVertexArrays(1,&vao); glGenBuffers(1,&vbo); createRoom();
  for(auto &item:room){ item.firstVertex=static_cast<GLint>(sceneVertices.size()/6); addCube(sceneVertices,item.x,item.y,item.z,item.sx,item.sy,item.sz); }
  glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(sceneVertices.size()*sizeof(float)),sceneVertices.data(),GL_STATIC_DRAW);
@@ -296,11 +320,32 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
  }
  // Once inside the bathroom, keep the player between its front and rear walls.
  if(cameraX > 1.15f) cameraZ=std::clamp(cameraZ,-11.05f,-7.85f);
+ if(redCactusAwake && !redCactusDead){
+  redCactusClock+=dt; redCactusTeleportClock+=dt;
+  if(redCactusTeleportClock>=13.0f){ redCactusTeleportClock=0.0f; redCactusTarget=(redCactusTarget+1)%4; redCactusRelocated=true; }
+  const std::array<std::array<float,2>,4> route{{{{0.0f,-5.7f}},{{0.0f,-10.9f}},{{-1.55f,-14.1f}},{{1.55f,-15.0f}}}};
+  const float tx=route[static_cast<size_t>(redCactusTarget)][0], tz=route[static_cast<size_t>(redCactusTarget)][1];
+  const float dx=tx-redCactusX,dz=tz-redCactusZ,dist=std::sqrt(dx*dx+dz*dz);
+  if(dist>0.08f){ const float step=std::min(dist,0.72f*dt); redCactusX+=dx/dist*step; redCactusZ+=dz/dist*step; }
+  const float dangerDx=redCactusX-cameraX,dangerDz=redCactusZ-cameraZ;
+  const float dangerDistance=std::sqrt(dangerDx*dangerDx+dangerDz*dangerDz);
+  const float lookDot=(std::sin(yaw)*dangerDx-std::cos(yaw)*dangerDz)/std::max(dangerDistance,0.001f);
+  if(dangerDistance<4.2f && ((std::abs(moveX)+std::abs(moveY))>0.12f || lookDot>0.91f)){
+   redCactusDead=true; moveX=0.0f; moveY=0.0f;
+  }
+ }
  glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT); glUseProgram(program);
  GLint vp[4]={0,0,1,1}; glGetIntegerv(GL_VIEWPORT,vp);
  Mat4 proj=perspective(1.12f,static_cast<float>(vp[2])/static_cast<float>(std::max(vp[3],1)),.08f,40.0f);
  Mat4 camera=viewMatrix(); Mat4 combined=multiply(proj,camera);
- for(const auto&i:room) drawCube(i,combined);
+ for(size_t i=0;i<room.size();++i){
+  bool monsterPart=false; for(const int part:redCactusParts) if(static_cast<int>(i)==part){monsterPart=true;break;}
+  if(!monsterPart) drawCube(room[i],combined);
+ }
+ if(redCactusAwake && !redCactusDead){
+  const Mat4 monsterModel=translationMatrix(redCactusX,0.0f,redCactusZ);
+  for(const int index:redCactusParts) if(index>=0 && index<static_cast<int>(room.size())) drawCube(room[index],combined,monsterModel);
+ }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPlayerInput(JNIEnv*,jclass,jfloat x,jfloat y,jfloat lx,jfloat ly){
  std::lock_guard<std::mutex> stateLock(stateMutex);
@@ -342,6 +387,17 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEndSe
  blackoutMode=true;
  televisionOn=true;
 }
+extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeGetRedCactusState(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ if(!redCactusAwake) return 0;
+ if(redCactusDead) return 4;
+ const float dx=redCactusX-cameraX,dz=redCactusZ-cameraZ;
+ const float distance=std::sqrt(dx*dx+dz*dz);
+ if(redCactusRelocated){ redCactusRelocated=false; return 3; }
+ if(distance<4.2f) return 2;
+ if(distance<7.0f) return 1;
+ return 0;
+}
 extern "C" JNIEXPORT jfloat JNICALL Java_com_desttry_game_MainActivity_nativeGetStorageBearing(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
  if(!blackoutMode) return 999.0f;
@@ -358,6 +414,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeUseMe
  if(!powerRestored) return 18;
  if(medicationUsed) return 16;
  medicationUsed=true;
+ redCactusAwake=true; redCactusDead=false; redCactusX=0.0f; redCactusZ=-8.0f; redCactusClock=0.0f; redCactusTeleportClock=0.0f; redCactusTarget=0; redCactusRelocated=false;
  return 15;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeToggleFlashlight(JNIEnv*,jclass){
