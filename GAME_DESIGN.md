@@ -113,3 +113,11 @@ The warning screen must clearly mention intense horror, sudden loud audio, flick
 4. Add VHS profiles one at a time and measure their GPU cost.
 5. Test monster encounters, audio mixing and long-session thermal behavior on real Android hardware.
 6. Only approve a build when controls, readability, stability and performance pass on the target device range.
+
+## Development progress — second wake-up sequence
+
+The current Android prototype now includes a connected storage room reached from the kitchen, a wall-mounted electrical breaker, a blackout state for the second wake-up, and an original surreal cartoon-cat image on the bedroom CRT. The player is returned to the bedroom after the bathroom mirror event, collects the bedside equipment, blacks out, and wakes in the dark house.
+
+During the blackout, a compact rotating HUD compass points toward the storage room. Restoring power disables that navigation marker and unlocks medication use. The inventory's medication action now checks progression state; the player cannot use it before restoring electricity. A short, restrained visual feedback pulse accompanies successful use.
+
+Implementation status remains prototype/blockout quality: room geometry and several props are still primitive meshes, the CRT cat is a simple in-scene illustration, and the flashlight is currently a shader-based cone rather than a modeled first-person hand-held prop. These are not final art assets. No APK or device build has been run, as requested; these changes have not yet been verified on an Android device.
