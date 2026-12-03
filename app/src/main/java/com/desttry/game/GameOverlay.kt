@@ -11,7 +11,7 @@ import kotlin.math.min
 
 /** Touch interaction and cinematic sequence controller for 03:33. */
 class GameOverlay(context: Context) : View(context) {
-    private enum class Stage { MENU, WARNING, WAKE, ALARM, BOTTLE, BEDROOM }
+    private enum class Stage { MENU, WARNING, WAKE, ALARM, BOTTLE, BEDROOM, MIRROR_EVENT }
     private var stage = Stage.MENU
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var downX = 0f
@@ -28,6 +28,7 @@ class GameOverlay(context: Context) : View(context) {
     private var lookLastY = 0f
     private var inventoryOpen = false
     private var wakeStarted = 0L
+    private var mirrorEventStarted = 0L
     private var alarmOff = false
     private var drankWater = false
     private var hint = "Пора идти на кухню."
@@ -94,6 +95,30 @@ class GameOverlay(context: Context) : View(context) {
                 text(canvas, if (drankWater) "Вы делаете последний глоток." else "Крышка тихо щёлкает.", w / 2, h * .84f, 14f, Color.LTGRAY)
                 button(canvas, RectF(w * .35f, h * .87f, w * .65f, h * .96f), if (drankWater) "ВСТАТЬ С КРОВАТИ" else "ОТКРЫТЬ И ВЫПИТЬ", 14f)
             }
+            Stage.MIRROR_EVENT -> {
+                val elapsed = (System.currentTimeMillis() - mirrorEventStarted).coerceAtLeast(0L)
+                paint.color = Color.argb(225, 2, 2, 4)
+                canvas.drawRect(0f, 0f, w, h, paint)
+                // Deliberate post-process-style overlay: moving tape bands, not frame-rate stutters.
+                for (i in 0..22) {
+                    val y = ((i * 47f + (elapsed * (0.035f + (i % 3) * 0.012f))) % h)
+                    paint.color = Color.argb(if (i % 4 == 0) 48 else 22, 210, 220, 225)
+                    canvas.drawRect(0f, y, w, y + if (i % 4 == 0) 3f else 1f, paint)
+                }
+                val shift = ((elapsed / 90L) % 13L).toFloat() - 6f
+                paint.color = Color.argb(75, 190, 25, 35)
+                canvas.drawRect(w * .08f + shift, h * .25f, w * .92f + shift, h * .255f, paint)
+                paint.color = Color.argb(65, 30, 120, 190)
+                canvas.drawRect(w * .04f - shift, h * .71f, w * .96f - shift, h * .716f, paint)
+                text(canvas, "ЭТО НЕ ТВОЁ ОТРАЖЕНИЕ", w / 2, h * .39f, min(w, h) * .045f, Color.rgb(220, 215, 210))
+                text(canvas, "ЗАКРОЙ ДВЕРЬ. НЕ ОБОРАЧИВАЙСЯ.", w / 2, h * .48f, min(w, h) * .032f, Color.rgb(190, 70, 65))
+                if (elapsed < 2800L) {
+                    text(canvas, "…", w / 2, h * .62f, 34f, Color.LTGRAY)
+                    postInvalidateDelayed(45)
+                } else {
+                    button(canvas, RectF(w * .34f, h * .72f, w * .66f, h * .83f), "ЗАХЛОПНУТЬ ДВЕРЬ", 15f)
+                }
+            }
             Stage.BEDROOM -> {
                 text(canvas, "СПАЛЬНЯ", w * .5f, h * .08f, 15f, Color.LTGRAY)
                 panel(canvas, RectF(w * .34f, h * .12f, w * .66f, h * .20f), 125)
@@ -154,14 +179,20 @@ class GameOverlay(context: Context) : View(context) {
                         inventoryOpen = !inventoryOpen
                     } else if (event.actionMasked == MotionEvent.ACTION_DOWN &&
                         x > w * .76f && y >= h * .40f && y <= h * .60f) {
-                        hint = when (MainActivity.nativeInteract()) {
-                            1 -> "Коридорный свет загорелся."
-                            2 -> "Из крана потекла вода."
-                            3 -> "Вы закрыли кран."
-                            4 -> "Свет в коридоре погас."
-                            5 -> "В зеркале появилось нечто. Не приближайтесь."
-                            6 -> "Отражение снова исчезло."
-                            else -> "Рядом нет предмета, с которым можно взаимодействовать."
+                        val action = MainActivity.nativeInteract()
+                        if (action == 5) {
+                            stage = Stage.MIRROR_EVENT
+                            mirrorEventStarted = System.currentTimeMillis()
+                            postInvalidateDelayed(45)
+                        } else {
+                            hint = when (action) {
+                                1 -> "Коридорный свет загорелся."
+                                2 -> "Из крана потекла вода."
+                                3 -> "Вы закрыли кран."
+                                4 -> "Свет в коридоре погас."
+                                6 -> "Отражение снова исчезло."
+                                else -> "Рядом нет предмета, с которым можно взаимодействовать."
+                            }
                         }
                     } else if (!inventoryOpen) {
                         beginGameplayPointer(event, index)
@@ -183,6 +214,11 @@ class GameOverlay(context: Context) : View(context) {
                                 stage = Stage.BEDROOM
                                 hint = "Выйдите в коридор. Осматривайте стены и предметы — с ними можно взаимодействовать."
                             }
+                        }
+                        Stage.MIRROR_EVENT -> if (System.currentTimeMillis() - mirrorEventStarted >= 2800L) {
+                            MainActivity.nativeEscapeMirror()
+                            stage = Stage.BEDROOM
+                            hint = "Дверь ванной захлопнулась. Сердце бешено колотится. Вернитесь в спальню."
                         }
                         else -> Unit
                     }
