@@ -62,5 +62,7 @@ class MainActivity : Activity() {
         @JvmStatic external fun nativeInteract(): Int
         @JvmStatic external fun nativeEscapeMirror()
         @JvmStatic external fun nativeToggleFlashlight(): Int
+        @JvmStatic external fun nativeBeginSecondWake()
+        @JvmStatic external fun nativeEndSecondWake()
     }
 }
