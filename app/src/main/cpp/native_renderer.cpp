@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <mutex>
 #include <time.h>
 #include <vector>
 
@@ -14,6 +15,7 @@ float moveX = 0.0f, moveY = 0.0f;
 float cameraX = 0.0f, cameraY = 1.58f, cameraZ = 3.2f;
 float yaw = 0.0f, pitch = 0.0f;
 float lastFrame = 0.0f;
+std::mutex stateMutex;
 bool hallwayLightOn = false;
 int hallwayLampIndex = -1;
 int hallwaySwitchIndex = -1;
@@ -169,6 +171,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
  if(!program){glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);return;}
  timespec ts{}; clock_gettime(CLOCK_MONOTONIC,&ts); float now=static_cast<float>(ts.tv_sec)+static_cast<float>(ts.tv_nsec)*1.0e-9f;
  float dt=lastFrame>0?std::clamp(now-lastFrame,0.0f,.05f):0.016f; lastFrame=now;
+ std::lock_guard<std::mutex> stateLock(stateMutex);
  float forwardX=std::sin(yaw),forwardZ=-std::cos(yaw);
  float rightX=std::cos(yaw),rightZ=std::sin(yaw);
  cameraX+=(rightX*moveX+forwardX*moveY)*1.8f*dt;
@@ -184,6 +187,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
  for(const auto&i:room) drawCube(i,combined);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPlayerInput(JNIEnv*,jclass,jfloat x,jfloat y,jfloat lx,jfloat ly){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
  moveX=std::clamp(x,-1.0f,1.0f); moveY=std::clamp(y,-1.0f,1.0f);
  yaw+=std::clamp(lx,-1.0f,1.0f)*.055f;
  pitch=std::clamp(pitch-std::clamp(ly,-1.0f,1.0f)*.04f,-.85f,.85f);
@@ -191,6 +195,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPl
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_desttry_game_MainActivity_nativeInteract(JNIEnv*,jclass){
  // The hallway switch can only be used when the player is standing beside it.
+ std::lock_guard<std::mutex> stateLock(stateMutex);
  if(cameraZ < -7.45f || cameraZ > -5.75f || cameraX > -0.42f) return JNI_FALSE;
  hallwayLightOn=!hallwayLightOn;
  if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size())){
