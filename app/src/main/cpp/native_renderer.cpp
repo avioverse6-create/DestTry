@@ -125,10 +125,10 @@ void createRoom(){
  // Bedside drawer and equipment props; these are interaction blockout meshes pending licensed final assets.
  drawerFaceIndex=addItem(1.05f,.36f,-1.77f,.62f,.34f,.055f,{.18f,.105f,.065f,1});
  equipmentIndices[0]=addItem(.82f,.91f,-2.18f,.28f,.10f,.14f,{.045f,.05f,.055f,1}); // pistol silhouette
- equipmentIndices[1]=addItem(1.18f,.91f,-2.18f,.10f,.22f,.10f,{.72f,.66f,.42f,1}); // flashlight
- equipmentIndices[2]=addItem(1.42f,.91f,-2.18f,.16f,.08f,.10f,{.35f,.32f,.28f,1}); // medication
- equipmentIndices[3]=addItem(.82f,.91f,-1.88f,.18f,.08f,.10f,{.42f,.38f,.34f,1}); // ammunition
- equipmentIndices[4]=addItem(1.22f,.91f,-1.88f,.12f,.08f,.08f,{.28f,.22f,.18f,1}); // cigarettes
+ equipmentIndices[1]=addItem(1.18f,.91f,-2.18f,.10f,.22f,.10f,{.18f,.105f,.065f,1}); // flashlight
+ equipmentIndices[2]=addItem(1.42f,.91f,-2.18f,.16f,.08f,.10f,{.18f,.105f,.065f,1}); // medication
+ equipmentIndices[3]=addItem(.82f,.91f,-1.88f,.18f,.08f,.10f,{.18f,.105f,.065f,1}); // ammunition
+ equipmentIndices[4]=addItem(1.22f,.91f,-1.88f,.12f,.08f,.08f,{.18f,.105f,.065f,1}); // cigarettes
  addItem(1.05f,1.065f,-2.045f,.17f,.11f,.012f,{.95f,.20f,.12f,1});
  // Door casing, corridor floor, ceiling and warm wood trim.
  addItem(-.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
