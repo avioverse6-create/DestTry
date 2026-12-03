@@ -23,6 +23,8 @@ int kitchenWaterIndex = -1;
 std::array<int,7> observerPartIndices{-1,-1,-1,-1,-1,-1,-1};
 int hallwayLampIndex = -1;
 int hallwaySwitchIndex = -1;
+int bedroomDoorClosedIndex = -1;
+int bedroomDoorHandleIndex = -1;
 
 struct Vec3 { float x,y,z; };
 using Mat4 = std::array<float,16>;
@@ -120,6 +122,10 @@ void createRoom(){
  // Door casing, corridor floor, ceiling and warm wood trim.
  addItem(-.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
  addItem(.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
+ // Door leaf is parked open against the jamb; the closed leaf remains visually hidden until the scare.
+ addItem(.69f,1.05f,-3.82f,.10f,2.08f,.07f,{.16f,.095f,.06f,1});
+ bedroomDoorClosedIndex=addItem(0.0f,1.05f,-3.79f,1.36f,2.08f,.075f,{.12f,.115f,.11f,1});
+ bedroomDoorHandleIndex=addItem(.48f,1.05f,-3.70f,.055f,.16f,.045f,{.12f,.10f,.07f,1});
  addItem(0,-.12f,-8,2.2f,.24f,8.0f,{.16f,.125f,.10f,1});
  addItem(-1.05f,1.65f,-8,.18f,3.3f,8.0f,{.24f,.19f,.15f,1});
  // The right hallway wall has a real opening into the connected bathroom.
@@ -242,7 +248,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPl
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEscapeMirror(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
  // The bathroom door slams; the player is thrown back into the bedroom.
- cameraX=0.0f;
+ if(bedroomDoorClosedIndex>=0 && bedroomDoorClosedIndex<static_cast<int>(room.size()))
+  room[bedroomDoorClosedIndex].color={.22f,.105f,.055f,1.0f};
+ if(bedroomDoorHandleIndex>=0 && bedroomDoorHandleIndex<static_cast<int>(room.size()))
+  room[bedroomDoorHandleIndex].color={.72f,.52f,.25f,1.0f};
+  cameraX=0.0f;
  cameraY=1.58f;
  cameraZ=2.65f;
  yaw=0.0f;
