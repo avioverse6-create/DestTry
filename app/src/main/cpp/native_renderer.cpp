@@ -18,7 +18,9 @@ float lastFrame = 0.0f;
 std::mutex stateMutex;
 bool hallwayLightOn = false;
 bool kitchenTapOn = false;
+bool observerVisible = false;
 int kitchenWaterIndex = -1;
+std::array<int,7> observerPartIndices{-1,-1,-1,-1,-1,-1,-1};
 int hallwayLampIndex = -1;
 int hallwaySwitchIndex = -1;
 
@@ -138,6 +140,15 @@ void createRoom(){
  addItem(5.65f,.66f,-8.55f,.58f,.12f,.62f,{.85f,.84f,.80f,1});
  addItem(6.82f,2.02f,-9.15f,.035f,.92f,1.08f,{.045f,.055f,.065f,1});
  addItem(6.78f,2.02f,-9.15f,.025f,1.04f,1.20f,{.32f,.27f,.22f,1});
+ // The Observer is initially blended into the dark mirror; interaction reveals its cable-like silhouette.
+ const std::array<float,4> mirrorDark{.045f,.055f,.065f,1.0f};
+ observerPartIndices[0]=addItem(6.48f,2.12f,-9.15f,.34f,.42f,.22f,mirrorDark); // head
+ observerPartIndices[1]=addItem(6.48f,1.35f,-9.15f,.38f,1.05f,.24f,mirrorDark); // torso
+ observerPartIndices[2]=addItem(6.48f,1.63f,-9.48f,.055f,.88f,.055f,mirrorDark); // left cable
+ observerPartIndices[3]=addItem(6.48f,1.63f,-8.82f,.055f,.88f,.055f,mirrorDark); // right cable
+ observerPartIndices[4]=addItem(6.48f,.65f,-9.38f,.06f,.85f,.06f,mirrorDark); // lower cable
+ observerPartIndices[5]=addItem(6.48f,.65f,-8.92f,.06f,.85f,.06f,mirrorDark); // lower cable
+ observerPartIndices[6]=addItem(6.30f,2.16f,-9.15f,.045f,.055f,.24f,mirrorDark); // face wire
  addItem(0,3.3f,-8,2.2f,.18f,8.0f,{.12f,.105f,.095f,1});
  // Hall runner, framed family photographs and warm ceiling fixtures.
  addItem(0,.015f,-8.0f,1.05f,.025f,5.8f,{.25f,.16f,.12f,1});
@@ -242,6 +253,18 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInter
     : std::array<float,4>{.34f,.32f,.28f,1.0f};
   }
   return hallwayLightOn ? 1 : 4; // hallway light on/off
+ }
+ // Looking closely into the bathroom mirror triggers the first Observer manifestation.
+ if(cameraX >= 5.15f && cameraZ >= -10.15f && cameraZ <= -8.2f){
+  observerVisible=!observerVisible;
+  const std::array<float,4> hidden{.045f,.055f,.065f,1.0f};
+  const std::array<float,4> revealed{.008f,.009f,.012f,1.0f};
+  for(size_t i=0;i<observerPartIndices.size();++i){
+   const int index=observerPartIndices[i];
+   if(index>=0 && index<static_cast<int>(room.size()))
+    room[index].color = observerVisible ? revealed : hidden;
+  }
+  return observerVisible ? 5 : 6;
  }
  // The kitchen tap is reachable from the sink side of the worktop.
  if(cameraZ >= -17.2f && cameraZ <= -15.25f &&
