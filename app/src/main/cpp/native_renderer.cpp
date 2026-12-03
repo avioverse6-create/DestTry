@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <time.h>
 #include <vector>
 
 namespace {
@@ -81,9 +82,10 @@ void addCube(std::vector<float>&v,float x,float y,float z,float sx,float sy,floa
  face(v,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},{0,1,0});
  face(v,{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1},{0,-1,0});
 }
-struct DrawItem{float x,y,z,sx,sy,sz; std::array<float,4> color;};
+struct DrawItem{float x,y,z,sx,sy,sz; std::array<float,4> color; GLint firstVertex=0;};
+std::vector<float> sceneVertices;
 std::vector<DrawItem> room;
-void addItem(float x,float y,float z,float sx,float sy,float sz,std::array<float,4> c){room.push_back({x,y,z,sx,sy,sz,c});}
+void addItem(float x,float y,float z,float sx,float sy,float sz,std::array<float,4> c){room.push_back({x,y,z,sx,sy,sz,c,0});}
 void createRoom(){
  // One coherent bedroom blockout: floor, four walls, bed, bedside table and 03:33 alarm clock.
  addItem(0,-.12f,0,8,.24f,8,{.20f,.16f,.13f,1});
@@ -104,20 +106,19 @@ void createRoom(){
 }
 void drawCube(const DrawItem&i,const Mat4&vp){
  std::vector<float> verts; verts.reserve(216); addCube(verts,i.x,i.y,i.z,i.sx,i.sy,i.sz);
- GLuint temp=0; glGenBuffers(1,&temp); glBindBuffer(GL_ARRAY_BUFFER,temp); glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(verts.size()*sizeof(float)),verts.data(),GL_STATIC_DRAW);
- glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,temp);
- glEnableVertexAttribArray(0); glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),nullptr);
- glEnableVertexAttribArray(1); glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),reinterpret_cast<void*>(3*sizeof(float)));
- Mat4 model{}; model[0]=model[5]=model[10]=model[15]=1.0f;
- glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
- glDrawArrays(GL_TRIANGLES,0,36); glDeleteBuffers(1,&temp);
+  glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
+ glDrawArrays(GL_TRIANGLES,i.firstVertex,36);
 }
 void createPipeline(){
  GLuint vs=compileShader(GL_VERTEX_SHADER,kVertexShader),fs=compileShader(GL_FRAGMENT_SHADER,kFragmentShader); if(!vs||!fs)return;
  program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program); glDeleteShader(vs); glDeleteShader(fs);
  GLint ok=GL_FALSE; glGetProgramiv(program,GL_LINK_STATUS,&ok); if(ok!=GL_TRUE){glDeleteProgram(program);program=0;return;}
  mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor");
- glGenVertexArrays(1,&vao); createRoom();
+ glGenVertexArrays(1,&vao); glGenBuffers(1,&vbo); createRoom();
+ for(auto &item:room){ item.firstVertex=static_cast<GLint>(sceneVertices.size()/6); addCube(sceneVertices,item.x,item.y,item.z,item.sx,item.sy,item.sz); }
+ glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(sceneVertices.size()*sizeof(float)),sceneVertices.data(),GL_STATIC_DRAW);
+ glEnableVertexAttribArray(0); glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),nullptr);
+ glEnableVertexAttribArray(1); glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),reinterpret_cast<void*>(3*sizeof(float)));
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
@@ -126,7 +127,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSurfa
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){glViewport(0,0,w,h);}
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  if(!program){glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);return;}
- float now=static_cast<float>(android::elapsedRealtimeNanos())*1.0e-9f;
+ timespec ts{}; clock_gettime(CLOCK_MONOTONIC,&ts); float now=static_cast<float>(ts.tv_sec)+static_cast<float>(ts.tv_nsec)*1.0e-9f;
  float dt=lastFrame>0?std::clamp(now-lastFrame,0.0f,.05f):0.016f; lastFrame=now;
  float forwardX=std::sin(yaw),forwardZ=-std::cos(yaw);
  float rightX=std::cos(yaw),rightZ=std::sin(yaw);
