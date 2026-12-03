@@ -27,6 +27,7 @@ bool televisionOn = false;
 int televisionScreenIndex = -1;
 int electricalPanelIndex = -1;
 int breakerHandleIndex = -1;
+std::array<int,6> tvCatIndices{-1,-1,-1,-1,-1,-1};
 int kitchenWaterIndex = -1;
 std::array<int,7> observerPartIndices{-1,-1,-1,-1,-1,-1,-1};
 int hallwayLampIndex = -1;
@@ -152,6 +153,14 @@ void createRoom(){
  // CRT television facing the bed; its screen wakes up during the second wake-up.
  addItem(-2.72f,1.10f,-3.55f,1.18f,.82f,.48f,{.055f,.052f,.05f,1});
  televisionScreenIndex=addItem(-2.72f,1.13f,-3.295f,.91f,.60f,.025f,{.015f,.018f,.022f,1});
+ // Original surreal cartoon-cat broadcast, assembled as a small screen illustration.
+ const std::array<float,4> catOff{.015f,.018f,.022f,1.0f};
+ tvCatIndices[0]=addItem(-2.72f,1.14f,-3.265f,.38f,.34f,.025f,catOff);
+ tvCatIndices[1]=addItem(-2.91f,1.34f,-3.265f,.14f,.16f,.025f,catOff);
+ tvCatIndices[2]=addItem(-2.53f,1.34f,-3.265f,.14f,.16f,.025f,catOff);
+ tvCatIndices[3]=addItem(-2.82f,1.20f,-3.245f,.055f,.065f,.018f,catOff);
+ tvCatIndices[4]=addItem(-2.62f,1.20f,-3.245f,.055f,.065f,.018f,catOff);
+ tvCatIndices[5]=addItem(-2.72f,1.02f,-3.245f,.11f,.07f,.018f,catOff);
  addItem(-2.72f,.57f,-3.52f,.82f,.12f,.42f,{.12f,.095f,.07f,1});
  // Door casing, corridor floor, ceiling and warm wood trim.
  addItem(-.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
@@ -314,7 +323,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeBegin
  if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size()))
   room[hallwayLampIndex].color={.035f,.03f,.025f,1.0f};
  if(televisionScreenIndex>=0 && televisionScreenIndex<static_cast<int>(room.size()))
-  room[televisionScreenIndex].color={.20f,.36f,.42f,1.0f};
+  room[televisionScreenIndex].color={.10f,.24f,.28f,1.0f};
+ const std::array<std::array<float,4>,6> catOn{{
+  {{.78f,.34f,.12f,1.0f}},{{.52f,.20f,.08f,1.0f}},{{.52f,.20f,.08f,1.0f}},
+  {{.015f,.012f,.01f,1.0f}},{{.015f,.012f,.01f,1.0f}},{{.025f,.012f,.012f,1.0f}}
+ }};
+ for(size_t i=0;i<tvCatIndices.size();++i){
+  const int index=tvCatIndices[i];
+  if(index>=0 && index<static_cast<int>(room.size())) room[index].color=catOn[i];
+ }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEndSecondWake(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
@@ -362,6 +379,8 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInter
     room[hallwayLampIndex].color={.95f,.72f,.43f,1.0f};
    if(televisionScreenIndex>=0 && televisionScreenIndex<static_cast<int>(room.size()))
     room[televisionScreenIndex].color={.015f,.018f,.022f,1.0f};
+   for(const int index:tvCatIndices)
+    if(index>=0 && index<static_cast<int>(room.size())) room[index].color={.015f,.018f,.022f,1.0f};
    if(breakerHandleIndex>=0 && breakerHandleIndex<static_cast<int>(room.size()))
     room[breakerHandleIndex].color={.22f,.62f,.28f,1.0f};
    return 13;
