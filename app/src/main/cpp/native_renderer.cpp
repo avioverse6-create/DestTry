@@ -217,7 +217,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInter
     ? std::array<float,4>{.72f,.48f,.20f,1.0f}
     : std::array<float,4>{.34f,.32f,.28f,1.0f};
   }
-  return 1; // hallway light
+  return hallwayLightOn ? 1 : 4; // hallway light on/off
  }
  // The kitchen tap is reachable from the sink side of the worktop.
  if(cameraZ >= -17.2f && cameraZ <= -15.25f &&
@@ -228,7 +228,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInter
     ? std::array<float,4>{.20f,.48f,.62f,1.0f}
     : std::array<float,4>{.035f,.04f,.045f,1.0f};
   }
-  return 2; // kitchen tap
+  return kitchenTapOn ? 2 : 3; // kitchen tap on/off
  }
  return 0;
 }
