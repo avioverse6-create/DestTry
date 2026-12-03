@@ -73,3 +73,43 @@ The exact Red Thorn and cable-faced Observer should be sourced as downloadable 3
 
 ## Accessibility and safety presentation
 The warning screen must clearly mention intense horror, sudden loud audio, flickering/flashing and visual distortion, with a photosensitive-epilepsy warning. Offer reduced-flash and reduced-distortion settings. Do not describe the game as medically dangerous or guarantee that settings eliminate all risk.
+
+
+## Graphics, visual effects and performance requirements
+
+### Visual target
+- Aim for a polished, atmospheric, realistic first-person horror presentation on Android, not a low-poly or cartoon look.
+- Use licensed ready-made house/environment and prop assets with coherent scale, realistic PBR materials, believable roughness/normal response and consistent art direction.
+- Use baked lighting and light probes where practical; reserve real-time lights for the flashlight, a small number of key fixtures and scripted scares.
+- Use high-quality textures where they visibly matter, with platform-appropriate texture compression and mipmaps. Prefer 2K for hero props and 1K or lower for small/background props when visual testing supports it.
+- Use carefully authored fog, volumetric-looking light shafts where affordable, soft contact shadows, reflections only where needed, and restrained color grading.
+- The house should begin warm and ordinary. Later sequences can shift to cold/unnatural color palettes, subtly impossible geometry, unsettling reflections and Dreamcore imagery.
+
+### Effects
+- Implement VHS as controlled post-processing: scanlines, tape noise, chromatic aberration, tracking bands, brief frame displacement, color bleed and signal dropouts.
+- Create separate effect intensity profiles for ambient unease, nearby monster, direct sighting, scripted jumpscare and hallucination episode.
+- Add film grain, vignette, depth-of-field and lens distortion sparingly; never stack every effect continuously.
+- Use eye/face imagery and impossible dreamlike inserts as authored sequences, not random flashing.
+- Flashlight must cast a useful beam, have a responsive switch animation/audio cue, and remain readable in darkness.
+- Audio is a core effect system: positional footsteps, room tone, distant impacts, house creaks, electrical hum, breathing and heartbeat that change with monster proximity.
+- Provide subtitles or visual sound indicators for important cues where feasible.
+
+### Mobile performance and optimization
+- Establish a stable frame-time target before adding expensive effects. Prefer a consistent 30 FPS baseline on supported mid-range devices, with a 60 FPS option on capable devices; do not promise either until device testing.
+- Add graphics presets (Low / Medium / High) and automatic quality scaling for render resolution, shadow quality, post-processing and effects.
+- Use LODs, frustum/occlusion culling, static batching or equivalent, mesh/texture compression, mipmaps, and sensible texture budgets.
+- Bake static house lighting and shadows where possible. Limit dynamic shadow-casting lights and reflection probes.
+- Pool frequently spawned effects/audio sources; avoid per-frame allocations and expensive physics queries.
+- Stream or load room assets in controlled chunks where supported; avoid loading the entire high-resolution asset set into memory at once.
+- Profile CPU, GPU, memory, thermal behavior and frame pacing on actual Android devices. Test long sessions for thermal throttling and memory growth.
+- Keep gameplay readable when effects are reduced. The VHS effect must be shader/post-processing work, never intentional CPU/GPU stalls or real frame drops.
+- Provide Reduce Flashing and Reduce Distortion options, plus independent volume controls for ambience, effects and jumpscare peaks. Avoid relying on extreme volume as the only scare.
+- Optimize asset imports and verify every third-party asset's license and mobile suitability before integration.
+
+### Quality gates
+1. Establish a clean baseline scene and measure frame time / memory.
+2. Add the house environment and verify performance before adding post-processing.
+3. Add flashlight and baked/dynamic lighting, then profile again.
+4. Add VHS profiles one at a time and measure their GPU cost.
+5. Test monster encounters, audio mixing and long-session thermal behavior on real Android hardware.
+6. Only approve a build when controls, readability, stability and performance pass on the target device range.
