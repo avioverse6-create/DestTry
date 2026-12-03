@@ -121,3 +121,11 @@ The current Android prototype now includes a connected storage room reached from
 During the blackout, a compact rotating HUD compass points toward the storage room. Restoring power disables that navigation marker and unlocks medication use. The inventory's medication action now checks progression state; the player cannot use it before restoring electricity. A short, restrained visual feedback pulse accompanies successful use.
 
 Implementation status remains prototype/blockout quality: room geometry and several props are still primitive meshes, the CRT cat is a simple in-scene illustration, and the flashlight is currently a shader-based cone rather than a modeled first-person hand-held prop. These are not final art assets. No APK or device build has been run, as requested; these changes have not yet been verified on an Android device.
+
+## Red Cactus encounter prototype
+
+After the player restores power and uses the medication, Red Cactus becomes active. The current native prototype moves the entity between four fixed patrol anchors in the connected hall and kitchen, with a relocation every 13 seconds. The encounter HUD provides escalating proximity cues and a brief signal-breakup cue when it relocates.
+
+At close range, moving or looking directly toward the entity is lethal. Remaining still and turning the view away allows it to pass. The current warning is visual only; heartbeat, footsteps, spatial audio and a full VHS post-process remain to be implemented. The creature is currently assembled from separate cube meshes to establish gameplay placement and state transitions; it is not the final high-quality character asset.
+
+The current death presentation is a 2D Canvas cinematic depicting the small dark room, bed, wardrobe and corridor silhouette, followed by a fade back to the main menu. It is a temporary sequence, not a finished 3D death-room environment or final jumpscare/audio mix.
