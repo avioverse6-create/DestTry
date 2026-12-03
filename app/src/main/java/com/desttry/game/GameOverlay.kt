@@ -98,6 +98,7 @@ class GameOverlay(context: Context) : View(context) {
                 text(canvas, "СПАЛЬНЯ", w * .5f, h * .08f, 15f, Color.LTGRAY)
                 panel(canvas, RectF(w * .34f, h * .12f, w * .66f, h * .20f), 125)
                 text(canvas, hint, w * .5f, h * .17f, 14f)
+                button(canvas, RectF(w * .78f, h * .43f, w * .97f, h * .57f), "ДЕЙСТВИЕ", 13f)
                 paint.color = Color.argb(125, 12, 14, 18)
                 canvas.drawCircle(w * .94f, h * .12f, h * .055f, paint)
                 text(canvas, "≡", w * .94f, h * .14f, 25f)
@@ -151,6 +152,10 @@ class GameOverlay(context: Context) : View(context) {
                     val y = event.getY(index)
                     if (event.actionMasked == MotionEvent.ACTION_DOWN && x > w * .87f && y < h * .22f) {
                         inventoryOpen = !inventoryOpen
+                    } else if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                        x > w * .76f && y >= h * .40f && y <= h * .60f) {
+                        hint = if (MainActivity.nativeInteract()) "Коридорный свет включён."
+                            else "Найдите выключатель на стене коридора."
                     } else if (!inventoryOpen) {
                         beginGameplayPointer(event, index)
                     }
