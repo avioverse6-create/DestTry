@@ -10,7 +10,7 @@
 
 namespace {
 GLuint program = 0, vao = 0, vbo = 0;
-GLint mvpLocation = -1, colorLocation = -1;
+GLint mvpLocation = -1, colorLocation = -1, hallLightLocation = -1;
 float moveX = 0.0f, moveY = 0.0f;
 float cameraX = 0.0f, cameraY = 1.58f, cameraZ = 3.2f;
 float yaw = 0.0f, pitch = 0.0f;
@@ -29,13 +29,16 @@ layout(location=0) in vec3 aPosition;
 layout(location=1) in vec3 aNormal;
 uniform mat4 uMVP;
 out vec3 vNormal;
-void main(){ gl_Position=uMVP*vec4(aPosition,1.0); vNormal=aNormal; }
+out vec3 vWorldPosition;
+void main(){ gl_Position=uMVP*vec4(aPosition,1.0); vNormal=aNormal; vWorldPosition=aPosition; }
 )";
 constexpr const char* kFragmentShader = R"(
 #version 300 es
 precision highp float;
 in vec3 vNormal;
+in vec3 vWorldPosition;
 uniform vec4 uColor;
+uniform float uHallLightOn;
 out vec4 fragColor;
 void main(){
  vec3 n=normalize(vNormal);
@@ -43,7 +46,9 @@ void main(){
  float diffuse=max(dot(n,lightDir),0.0);
  float ambient=0.32;
  float light=ambient+diffuse*0.68;
- fragColor=vec4(uColor.rgb*light,uColor.a);
+ float distanceToLamp=length(vWorldPosition-vec3(0.0,2.85,-7.0));
+ float hallGlow=uHallLightOn*max(0.0,1.0-distanceToLamp/5.5)*0.55;
+ fragColor=vec4(uColor.rgb*(light+hallGlow),uColor.a);
 }
 )";
 
@@ -148,14 +153,14 @@ void createRoom(){
  addItem(-1.75f,1.96f,-16.58f,.045f,.28f,.045f,{.48f,.50f,.49f,1});
 }
 void drawCube(const DrawItem&i,const Mat4&vp){
- glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
+ glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data()); glUniform1f(hallLightLocation,hallwayLightOn?1.0f:0.0f);
  glDrawArrays(GL_TRIANGLES,i.firstVertex,36);
 }
 void createPipeline(){
  GLuint vs=compileShader(GL_VERTEX_SHADER,kVertexShader),fs=compileShader(GL_FRAGMENT_SHADER,kFragmentShader); if(!vs||!fs)return;
  program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program); glDeleteShader(vs); glDeleteShader(fs);
  GLint ok=GL_FALSE; glGetProgramiv(program,GL_LINK_STATUS,&ok); if(ok!=GL_TRUE){glDeleteProgram(program);program=0;return;}
- mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor");
+ mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor"); hallLightLocation=glGetUniformLocation(program,"uHallLightOn");
  glGenVertexArrays(1,&vao); glGenBuffers(1,&vbo); createRoom();
  for(auto &item:room){ item.firstVertex=static_cast<GLint>(sceneVertices.size()/6); addCube(sceneVertices,item.x,item.y,item.z,item.sx,item.sy,item.sz); }
  glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(sceneVertices.size()*sizeof(float)),sceneVertices.data(),GL_STATIC_DRAW);
