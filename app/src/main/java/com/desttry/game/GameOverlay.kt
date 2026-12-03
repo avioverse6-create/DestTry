@@ -154,8 +154,13 @@ class GameOverlay(context: Context) : View(context) {
                         inventoryOpen = !inventoryOpen
                     } else if (event.actionMasked == MotionEvent.ACTION_DOWN &&
                         x > w * .76f && y >= h * .40f && y <= h * .60f) {
-                        hint = if (MainActivity.nativeInteract()) "Коридорный свет включён."
-                            else "Найдите выключатель на стене коридора."
+                        hint = when (MainActivity.nativeInteract()) {
+                            1 -> "Коридорный свет загорелся."
+                            2 -> "Из крана потекла вода."
+                            3 -> "Вы закрыли кран."
+                            4 -> "Свет в коридоре погас."
+                            else -> "Рядом нет предмета, с которым можно взаимодействовать."
+                        }
                     } else if (!inventoryOpen) {
                         beginGameplayPointer(event, index)
                     }
@@ -174,7 +179,7 @@ class GameOverlay(context: Context) : View(context) {
                         Stage.BOTTLE -> if (event.y > h * .84f) {
                             if (!drankWater) drankWater = true else {
                                 stage = Stage.BEDROOM
-                                hint = "Пора выйти из спальни и найти кухню."
+                                hint = "Выйдите в коридор. Осматривайте стены и предметы — с ними можно взаимодействовать."
                             }
                         }
                         else -> Unit
