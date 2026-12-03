@@ -61,5 +61,6 @@ class MainActivity : Activity() {
         @JvmStatic external fun nativeSetPlayerInput(x: Float, y: Float, lookX: Float, lookY: Float)
         @JvmStatic external fun nativeInteract(): Int
         @JvmStatic external fun nativeEscapeMirror()
+        @JvmStatic external fun nativeToggleFlashlight(): Int
     }
 }
