@@ -269,7 +269,6 @@ void createRoom(){
  redCactusParts[9]=addItem(.27f,1.72f,0,.12f,.62f,.14f,{.008f,.009f,.012f,1});
  redCactusParts[10]=addItem(-.52f,1.45f,0,.38f,.10f,.10f,{.008f,.009f,.012f,1});
  redCactusParts[11]=addItem(.52f,1.45f,0,.38f,.10f,.10f,{.008f,.009f,.012f,1});
- for(const int index:redCactusParts) if(index>=0 && index<static_cast<int>(room.size())) room[index].color={.001f,.001f,.002f,1.0f};
 }
 Mat4 identityMatrix(){ Mat4 m{}; m[0]=m[5]=m[10]=m[15]=1.0f; return m; }
 Mat4 translationMatrix(float x,float y,float z){ Mat4 m=identityMatrix(); m[12]=x; m[13]=y; m[14]=z; return m; }
@@ -322,11 +321,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
  if(cameraX > 1.15f) cameraZ=std::clamp(cameraZ,-11.05f,-7.85f);
  if(redCactusAwake && !redCactusDead){
   redCactusClock+=dt; redCactusTeleportClock+=dt;
-  if(redCactusTeleportClock>=13.0f){ redCactusTeleportClock=0.0f; redCactusTarget=(redCactusTarget+1)%4; redCactusRelocated=true; }
+  if(redCactusTeleportClock>=13.0f){ redCactusTeleportClock=0.0f; redCactusTarget=(redCactusTarget+1)%4; redCactusX=std::array<float,4>{0.0f,0.0f,-1.55f,1.55f}[static_cast<size_t>(redCactusTarget)]; redCactusZ=std::array<float,4>{-5.7f,-10.9f,-14.1f,-15.0f}[static_cast<size_t>(redCactusTarget)]; redCactusRelocated=true; }
   const std::array<std::array<float,2>,4> route{{{{0.0f,-5.7f}},{{0.0f,-10.9f}},{{-1.55f,-14.1f}},{{1.55f,-15.0f}}}};
-  const float tx=route[static_cast<size_t>(redCactusTarget)][0], tz=route[static_cast<size_t>(redCactusTarget)][1];
-  const float dx=tx-redCactusX,dz=tz-redCactusZ,dist=std::sqrt(dx*dx+dz*dz);
-  if(dist>0.08f){ const float step=std::min(dist,0.72f*dt); redCactusX+=dx/dist*step; redCactusZ+=dz/dist*step; }
+  // The entity relocates between fixed patrol anchors instead of walking through the player's view.
   const float dangerDx=redCactusX-cameraX,dangerDz=redCactusZ-cameraZ;
   const float dangerDistance=std::sqrt(dangerDx*dangerDx+dangerDz*dangerDz);
   const float lookDot=(std::sin(yaw)*dangerDx-std::cos(yaw)*dangerDz)/std::max(dangerDistance,0.001f);
@@ -387,6 +384,22 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEndSe
  blackoutMode=true;
  televisionOn=true;
 }
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeResetGame(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ cameraX=0.0f; cameraY=1.58f; cameraZ=3.15f; yaw=0.0f; pitch=0.0f; moveX=0.0f; moveY=0.0f;
+ hallwayLightOn=false; kitchenTapOn=false; observerVisible=false; drawerOpen=false;
+ equipmentCollected=false; flashlightOn=false; blackoutMode=false; televisionOn=false;
+ medicationUsed=false; powerRestored=false; redCactusAwake=false; redCactusDead=false;
+ redCactusX=0.0f; redCactusZ=-8.0f; redCactusClock=0.0f; redCactusTeleportClock=0.0f; redCactusTarget=0; redCactusRelocated=false;
+ if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size())) room[hallwayLampIndex].color={.24f,.20f,.17f,1.0f};
+ if(drawerFaceIndex>=0 && drawerFaceIndex<static_cast<int>(room.size())) room[drawerFaceIndex].color={.18f,.105f,.065f,1.0f};
+ if(televisionScreenIndex>=0 && televisionScreenIndex<static_cast<int>(room.size())) room[televisionScreenIndex].color={.015f,.018f,.022f,1.0f};
+ for(const int index:tvCatIndices) if(index>=0 && index<static_cast<int>(room.size())) room[index].color={.015f,.018f,.022f,1.0f};
+ if(breakerHandleIndex>=0 && breakerHandleIndex<static_cast<int>(room.size())) room[breakerHandleIndex].color={.20f,.04f,.035f,1.0f};
+ const std::array<float,4> hidden{.27f,.25f,.23f,1.0f};
+ for(const int index:observerPartIndices) if(index>=0 && index<static_cast<int>(room.size())) room[index].color=hidden;
+ for(const int index:equipmentIndices) if(index>=0 && index<static_cast<int>(room.size())) room[index].color={.18f,.105f,.065f,1.0f};
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeGetRedCactusState(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
  if(!redCactusAwake) return 0;
@@ -396,7 +409,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeGetRe
  if(redCactusRelocated){ redCactusRelocated=false; return 3; }
  if(distance<4.2f) return 2;
  if(distance<7.0f) return 1;
- return 0;
+ return 5;
 }
 extern "C" JNIEXPORT jfloat JNICALL Java_com_desttry_game_MainActivity_nativeGetStorageBearing(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
