@@ -10,7 +10,7 @@
 
 namespace {
 GLuint program = 0, vao = 0, vbo = 0;
-GLint mvpLocation = -1, colorLocation = -1, hallLightLocation = -1, flashlightLocation = -1, cameraPositionLocation = -1, cameraForwardLocation = -1;
+GLint mvpLocation = -1, colorLocation = -1, hallLightLocation = -1, flashlightLocation = -1, cameraPositionLocation = -1, cameraForwardLocation = -1, blackoutLocation = -1, tvGlowLocation = -1;
 float moveX = 0.0f, moveY = 0.0f;
 float cameraX = 0.0f, cameraY = 1.58f, cameraZ = 3.2f;
 float yaw = 0.0f, pitch = 0.0f;
@@ -22,6 +22,9 @@ bool observerVisible = false;
 bool drawerOpen = false;
 bool equipmentCollected = false;
 bool flashlightOn = false;
+bool blackoutMode = false;
+bool televisionOn = false;
+int televisionScreenIndex = -1;
 int kitchenWaterIndex = -1;
 std::array<int,7> observerPartIndices{-1,-1,-1,-1,-1,-1,-1};
 int hallwayLampIndex = -1;
@@ -53,13 +56,15 @@ uniform float uHallLightOn;
 uniform float uFlashlightOn;
 uniform vec3 uCameraPosition;
 uniform vec3 uCameraForward;
+uniform float uBlackout;
+uniform float uTvOn;
 out vec4 fragColor;
 void main(){
  vec3 n=normalize(vNormal);
  vec3 lightDir=normalize(vec3(-0.35,0.82,0.48));
  float diffuse=max(dot(n,lightDir),0.0);
- float ambient=0.16;
- float light=ambient+diffuse*0.30;
+ float ambient=mix(0.16,0.018,uBlackout);
+ float light=ambient+diffuse*mix(0.30,0.045,uBlackout);
  float distanceToLamp=length(vWorldPosition-vec3(0.0,2.85,-7.0));
  float hallGlow=uHallLightOn*max(0.0,1.0-distanceToLamp/5.5)*0.55;
  vec3 toSurface=vWorldPosition-uCameraPosition;
@@ -67,8 +72,10 @@ void main(){
  float cone= smoothstep(0.78,0.94,dot(normalize(uCameraForward),normalize(toSurface)));
  float flashlightFalloff=max(0.0,1.0-flashlightDistance/10.0);
  float flashlightDiffuse=max(dot(n,-normalize(toSurface)),0.0);
- float flashlight= uFlashlightOn*cone*flashlightFalloff*flashlightDiffuse*2.8;
- fragColor=vec4(uColor.rgb*(light+hallGlow+flashlight),uColor.a);
+ float flashlight= uFlashlightOn*cone*flashlightFalloff*flashlightDiffuse*3.8;
+ float tvDistance=length(vWorldPosition-vec3(-2.7,1.25,-3.18));
+ float tvGlow=uTvOn*max(0.0,1.0-tvDistance/4.5)*0.72;
+ fragColor=vec4(uColor.rgb*(light+hallGlow+flashlight+tvGlow),uColor.a);
 }
 )";
 
@@ -140,6 +147,10 @@ void createRoom(){
  equipmentIndices[3]=addItem(.82f,.91f,-1.88f,.18f,.08f,.10f,{.18f,.105f,.065f,1}); // ammunition
  equipmentIndices[4]=addItem(1.22f,.91f,-1.88f,.12f,.08f,.08f,{.18f,.105f,.065f,1}); // cigarettes
  addItem(1.05f,1.065f,-2.045f,.17f,.11f,.012f,{.95f,.20f,.12f,1});
+ // CRT television facing the bed; its screen wakes up during the second wake-up.
+ addItem(-2.72f,1.10f,-3.55f,1.18f,.82f,.48f,{.055f,.052f,.05f,1});
+ televisionScreenIndex=addItem(-2.72f,1.13f,-3.295f,.91f,.60f,.025f,{.015f,.018f,.022f,1});
+ addItem(-2.72f,.57f,-3.52f,.82f,.12f,.42f,{.12f,.095f,.07f,1});
  // Door casing, corridor floor, ceiling and warm wood trim.
  addItem(-.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
  addItem(.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
@@ -218,13 +229,15 @@ void drawCube(const DrawItem&i,const Mat4&vp){
  glUniform1f(flashlightLocation,flashlightOn?1.0f:0.0f);
  glUniform3f(cameraPositionLocation,cameraX,cameraY,cameraZ);
  glUniform3f(cameraForwardLocation,std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
+ glUniform1f(blackoutLocation,blackoutMode?1.0f:0.0f);
+ glUniform1f(tvGlowLocation,televisionOn?1.0f:0.0f);
  glDrawArrays(GL_TRIANGLES,i.firstVertex,36);
 }
 void createPipeline(){
  GLuint vs=compileShader(GL_VERTEX_SHADER,kVertexShader),fs=compileShader(GL_FRAGMENT_SHADER,kFragmentShader); if(!vs||!fs)return;
  program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program); glDeleteShader(vs); glDeleteShader(fs);
  GLint ok=GL_FALSE; glGetProgramiv(program,GL_LINK_STATUS,&ok); if(ok!=GL_TRUE){glDeleteProgram(program);program=0;return;}
- mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor"); hallLightLocation=glGetUniformLocation(program,"uHallLightOn"); flashlightLocation=glGetUniformLocation(program,"uFlashlightOn"); cameraPositionLocation=glGetUniformLocation(program,"uCameraPosition"); cameraForwardLocation=glGetUniformLocation(program,"uCameraForward");
+ mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor"); hallLightLocation=glGetUniformLocation(program,"uHallLightOn"); flashlightLocation=glGetUniformLocation(program,"uFlashlightOn"); cameraPositionLocation=glGetUniformLocation(program,"uCameraPosition"); cameraForwardLocation=glGetUniformLocation(program,"uCameraForward"); blackoutLocation=glGetUniformLocation(program,"uBlackout"); tvGlowLocation=glGetUniformLocation(program,"uTvOn");
  glGenVertexArrays(1,&vao); glGenBuffers(1,&vbo); createRoom();
  for(auto &item:room){ item.firstVertex=static_cast<GLint>(sceneVertices.size()/6); addCube(sceneVertices,item.x,item.y,item.z,item.sx,item.sy,item.sz); }
  glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(sceneVertices.size()*sizeof(float)),sceneVertices.data(),GL_STATIC_DRAW);
@@ -269,6 +282,30 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPl
  pitch=std::clamp(pitch-std::clamp(ly,-1.0f,1.0f)*.04f,-.85f,.85f);
 }
 
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeBeginSecondWake(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ blackoutMode=true;
+ televisionOn=true;
+ flashlightOn=false;
+ cameraX=0.0f;
+ cameraY=1.58f;
+ cameraZ=3.15f;
+ yaw=0.0f;
+ pitch=0.0f;
+ moveX=0.0f;
+ moveY=0.0f;
+ hallwayLightOn=false;
+ if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size()))
+  room[hallwayLampIndex].color={.035f,.03f,.025f,1.0f};
+ if(televisionScreenIndex>=0 && televisionScreenIndex<static_cast<int>(room.size()))
+  room[televisionScreenIndex].color={.20f,.36f,.42f,1.0f};
+}
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEndSecondWake(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ // Leave the house dark; only the television and the player's flashlight provide light.
+ blackoutMode=true;
+ televisionOn=true;
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeToggleFlashlight(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
  if(!equipmentCollected) return 12;
