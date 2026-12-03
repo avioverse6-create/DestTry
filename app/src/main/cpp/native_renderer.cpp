@@ -2,88 +2,145 @@
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <algorithm>
-#include <string>
+#include <array>
+#include <cmath>
+#include <vector>
 
 namespace {
-GLuint program = 0;
-GLuint vao = 0;
-GLint timeLocation = -1;
-GLint resolutionLocation = -1;
-GLint inputLocation = -1;
-float elapsed = 0.0f;
-float moveX = 0.0f, moveY = 0.0f, lookX = 0.0f, lookY = 0.0f;
+GLuint program = 0, vao = 0, vbo = 0;
+GLint mvpLocation = -1, colorLocation = -1;
+float moveX = 0.0f, moveY = 0.0f;
+float cameraX = 0.0f, cameraY = 1.58f, cameraZ = 3.2f;
+float yaw = 0.0f, pitch = 0.0f;
+float lastFrame = 0.0f;
+
+struct Vec3 { float x,y,z; };
+using Mat4 = std::array<float,16>;
 
 constexpr const char* kVertexShader = R"(
 #version 300 es
-precision highp float;
-out vec2 uv;
-const vec2 positions[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
-void main() { vec2 p=positions[gl_VertexID]; uv=p*0.5+0.5; gl_Position=vec4(p,0.0,1.0); }
+layout(location=0) in vec3 aPosition;
+layout(location=1) in vec3 aNormal;
+uniform mat4 uMVP;
+out vec3 vNormal;
+void main(){ gl_Position=uMVP*vec4(aPosition,1.0); vNormal=aNormal; }
 )";
-
 constexpr const char* kFragmentShader = R"(
 #version 300 es
 precision highp float;
-in vec2 uv;
+in vec3 vNormal;
+uniform vec4 uColor;
 out vec4 fragColor;
-uniform float uTime;
-uniform vec2 uResolution;
-uniform vec4 uInput;
-float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-void main() {
-    vec2 p=uv;
-    float horizon=0.43 + uInput.y*0.015 + uInput.w*0.01;
-    vec3 ceiling=vec3(0.115,0.095,0.09);
-    vec3 wall=vec3(0.19,0.155,0.13);
-    vec3 floorColor=vec3(0.075,0.062,0.055);
-    vec3 color=mix(floorColor,wall,smoothstep(horizon-0.02,horizon+0.02,p.y));
-    color=mix(color,ceiling,smoothstep(0.78,0.92,p.y));
-    float lamp=exp(-length((p-vec2(0.52,0.78))*vec2(1.0,1.6))*8.0);
-    color+=vec3(0.32,0.22,0.12)*lamp;
-    float vignette=smoothstep(1.15,0.18,length((p-0.5)*vec2(1.0,0.78)));
-    float grain=(hash(floor(p*uResolution*0.7)+floor(uTime*18.0))-0.5)*0.018;
-    float scan=0.992+0.008*sin(p.y*uResolution.y*1.35);
-    float lookShift=(uInput.z*0.006);
-    color.r+=lookShift;
-    color.b-=lookShift;
-    color=(color+grain)*vignette*scan;
-    fragColor=vec4(color,1.0);
+void main(){
+ vec3 n=normalize(vNormal);
+ vec3 lightDir=normalize(vec3(-0.35,0.82,0.48));
+ float diffuse=max(dot(n,lightDir),0.0);
+ float ambient=0.32;
+ float light=ambient+diffuse*0.68;
+ fragColor=vec4(uColor.rgb*light,uColor.a);
 }
 )";
 
-GLuint compileShader(GLenum type,const char* source) {
-    GLuint shader=glCreateShader(type); glShaderSource(shader,1,&source,nullptr); glCompileShader(shader);
-    GLint ok=GL_FALSE; glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);
-    if(ok!=GL_TRUE){ GLint n=0; glGetShaderiv(shader,GL_INFO_LOG_LENGTH,&n); std::string log(static_cast<size_t>(std::max(n,1)),'\0'); glGetShaderInfoLog(shader,n,nullptr,log.data()); __android_log_print(ANDROID_LOG_ERROR,"0333","Shader: %s",log.c_str()); glDeleteShader(shader); return 0; }
-    return shader;
+GLuint compileShader(GLenum type,const char* source){
+ GLuint s=glCreateShader(type); glShaderSource(s,1,&source,nullptr); glCompileShader(s);
+ GLint ok=GL_FALSE; glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
+ if(ok!=GL_TRUE){ GLint n=0; glGetShaderiv(s,GL_INFO_LOG_LENGTH,&n); std::vector<char> log(static_cast<size_t>(std::max(n,1))); glGetShaderInfoLog(s,n,nullptr,log.data()); __android_log_print(ANDROID_LOG_ERROR,"0333","Shader: %s",log.data()); glDeleteShader(s); return 0; }
+ return s;
 }
-void createPipeline() {
-    GLuint vs=compileShader(GL_VERTEX_SHADER,kVertexShader), fs=compileShader(GL_FRAGMENT_SHADER,kFragmentShader);
-    if(!vs||!fs) return;
-    program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program); glDeleteShader(vs); glDeleteShader(fs);
-    GLint ok=GL_FALSE; glGetProgramiv(program,GL_LINK_STATUS,&ok);
-    if(ok!=GL_TRUE){ glDeleteProgram(program); program=0; return; }
-    timeLocation=glGetUniformLocation(program,"uTime");
-    resolutionLocation=glGetUniformLocation(program,"uResolution");
-    inputLocation=glGetUniformLocation(program,"uInput");
-    glGenVertexArrays(1,&vao);
+Mat4 multiply(const Mat4&a,const Mat4&b){
+ Mat4 r{};
+ for(int c=0;c<4;c++) for(int row=0;row<4;row++)
+  for(int k=0;k<4;k++) r[c*4+row]+=a[k*4+row]*b[c*4+k];
+ return r;
+}
+Mat4 perspective(float fovy,float aspect,float nearZ,float farZ){
+ Mat4 m{}; float f=1.0f/std::tan(fovy*0.5f);
+ m[0]=f/aspect; m[5]=f; m[10]=(farZ+nearZ)/(nearZ-farZ); m[11]=-1.0f;
+ m[14]=(2.0f*farZ*nearZ)/(nearZ-farZ); return m;
+}
+Mat4 viewMatrix(){
+ Vec3 forward{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
+ Vec3 right{std::cos(yaw),0.0f,std::sin(yaw)};
+ Vec3 up{ -right.y*forward.z+right.z*forward.y, right.z*forward.x-right.x*forward.z, right.x*forward.y-right.y*forward.x };
+ Mat4 m{};
+ m[0]=right.x; m[4]=right.y; m[8]=right.z; m[12]=-(right.x*cameraX+right.y*cameraY+right.z*cameraZ);
+ m[1]=up.x; m[5]=up.y; m[9]=up.z; m[13]=-(up.x*cameraX+up.y*cameraY+up.z*cameraZ);
+ m[2]=-forward.x; m[6]=-forward.y; m[10]=-forward.z; m[14]=forward.x*cameraX+forward.y*cameraY+forward.z*cameraZ;
+ m[15]=1.0f; return m;
+}
+void face(std::vector<float>&v,Vec3 a,Vec3 b,Vec3 c,Vec3 d,Vec3 n){
+ const Vec3 p[6]={a,b,c,a,c,d};
+ for(const auto&q:p){v.insert(v.end(),{q.x,q.y,q.z,n.x,n.y,n.z});}
+}
+void addCube(std::vector<float>&v,float x,float y,float z,float sx,float sy,float sz){
+ float x0=x-sx*.5f,x1=x+sx*.5f,y0=y-sy*.5f,y1=y+sy*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
+ face(v,{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1},{0,0,1});
+ face(v,{x1,y0,z0},{x0,y0,z0},{x0,y1,z0},{x1,y1,z0},{0,0,-1});
+ face(v,{x0,y0,z0},{x0,y0,z1},{x0,y1,z1},{x0,y1,z0},{-1,0,0});
+ face(v,{x1,y0,z1},{x1,y0,z0},{x1,y1,z0},{x1,y1,z1},{1,0,0});
+ face(v,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},{0,1,0});
+ face(v,{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1},{0,-1,0});
+}
+struct DrawItem{float x,y,z,sx,sy,sz; std::array<float,4> color;};
+std::vector<DrawItem> room;
+void addItem(float x,float y,float z,float sx,float sy,float sz,std::array<float,4> c){room.push_back({x,y,z,sx,sy,sz,c});}
+void createRoom(){
+ // One coherent bedroom blockout: floor, four walls, bed, bedside table and 03:33 alarm clock.
+ addItem(0,-.12f,0,8,.24f,8,{.20f,.16f,.13f,1});
+ addItem(0,1.65f,-4,8,3.3f,.18f,{.30f,.24f,.20f,1});
+ addItem(-4,1.65f,0,.18f,3.3f,8,{.26f,.20f,.17f,1});
+ addItem(4,1.65f,0,.18f,3.3f,8,{.26f,.20f,.17f,1});
+ addItem(0,3.3f,0,8,.18f,8,{.13f,.12f,.12f,1});
+ addItem(-1.65f,.34f,-1.45f,2.1f,.42f,2.35f,{.20f,.19f,.18f,1});
+ addItem(-1.65f,.62f,-2.05f,2.0f,.16f,1.15f,{.45f,.40f,.34f,1});
+ addItem(-1.65f,.78f,-2.55f,.72f,.24f,.34f,{.72f,.68f,.60f,1});
+ addItem(1.05f,.42f,-2.15f,.78f,.84f,.72f,{.24f,.14f,.09f,1});
+ addItem(1.05f,.91f,-2.15f,.76f,.08f,.70f,{.34f,.21f,.13f,1});
+ addItem(1.05f,1.06f,-2.15f,.25f,.18f,.18f,{.16f,.12f,.10f,1});
+ addItem(1.05f,1.065f,-2.045f,.17f,.11f,.012f,{.95f,.20f,.12f,1});
+ // Door frame and dark opening at the far wall.
+ addItem(2.65f,1.05f,-3.88f,.95f,2.1f,.08f,{.12f,.075f,.055f,1});
+ addItem(2.65f,1.05f,-3.82f,.78f,1.92f,.025f,{.035f,.028f,.025f,1});
+}
+void drawCube(const DrawItem&i,const Mat4&vp){
+ std::vector<float> verts; verts.reserve(216); addCube(verts,i.x,i.y,i.z,i.sx,i.sy,i.sz);
+ GLuint temp=0; glGenBuffers(1,&temp); glBindBuffer(GL_ARRAY_BUFFER,temp); glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(verts.size()*sizeof(float)),verts.data(),GL_STATIC_DRAW);
+ glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,temp);
+ glEnableVertexAttribArray(0); glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),nullptr);
+ glEnableVertexAttribArray(1); glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),reinterpret_cast<void*>(3*sizeof(float)));
+ Mat4 model{}; model[0]=model[5]=model[10]=model[15]=1.0f;
+ glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
+ glDrawArrays(GL_TRIANGLES,0,36); glDeleteBuffers(1,&temp);
+}
+void createPipeline(){
+ GLuint vs=compileShader(GL_VERTEX_SHADER,kVertexShader),fs=compileShader(GL_FRAGMENT_SHADER,kFragmentShader); if(!vs||!fs)return;
+ program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program); glDeleteShader(vs); glDeleteShader(fs);
+ GLint ok=GL_FALSE; glGetProgramiv(program,GL_LINK_STATUS,&ok); if(ok!=GL_TRUE){glDeleteProgram(program);program=0;return;}
+ mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor");
+ glGenVertexArrays(1,&vao); createRoom();
 }
 }
-
-extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass) {
-    glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); createPipeline();
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
+ glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glClearColor(.025f,.02f,.02f,1); createPipeline();
 }
-extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h) { glViewport(0,0,w,h); }
-extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRenderFrame(JNIEnv*,jclass) {
-    if(!program){ glClearColor(0.025f,0.035f,0.055f,1); glClear(GL_COLOR_BUFFER_BIT); return; }
-    elapsed+=1.0f/60.0f; glUseProgram(program);
-    glUniform1f(timeLocation,elapsed);
-    GLint vp[4]={0,0,1,1}; glGetIntegerv(GL_VIEWPORT,vp);
-    glUniform2f(resolutionLocation,static_cast<float>(vp[2]),static_cast<float>(vp[3]));
-    glUniform4f(inputLocation,moveX,moveY,lookX,lookY);
-    glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES,0,3);
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){glViewport(0,0,w,h);}
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
+ if(!program){glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);return;}
+ float now=static_cast<float>(android::elapsedRealtimeNanos())*1.0e-9f;
+ float dt=lastFrame>0?std::clamp(now-lastFrame,0.0f,.05f):0.016f; lastFrame=now;
+ float forwardX=std::sin(yaw),forwardZ=-std::cos(yaw);
+ float rightX=std::cos(yaw),rightZ=std::sin(yaw);
+ cameraX+=(rightX*moveX+forwardX*moveY)*1.8f*dt;
+ cameraZ+=(rightZ*moveX+forwardZ*moveY)*1.8f*dt;
+ cameraX=std::clamp(cameraX,-3.45f,3.45f); cameraZ=std::clamp(cameraZ,-3.45f,3.45f);
+ glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT); glUseProgram(program);
+ GLint vp[4]={0,0,1,1}; glGetIntegerv(GL_VIEWPORT,vp);
+ Mat4 proj=perspective(1.12f,static_cast<float>(vp[2])/static_cast<float>(std::max(vp[3],1)),.08f,40.0f);
+ Mat4 camera=viewMatrix(); Mat4 combined=multiply(proj,camera);
+ for(const auto&i:room) drawCube(i,combined);
 }
-extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPlayerInput(JNIEnv*,jclass,jfloat x,jfloat y,jfloat lx,jfloat ly) {
-    moveX=std::clamp(x,-1.0f,1.0f); moveY=std::clamp(y,-1.0f,1.0f);
-    lookX=std::clamp(lx,-1.0f,1.0f); lookY=std::clamp(ly,-1.0f,1.0f);
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPlayerInput(JNIEnv*,jclass,jfloat x,jfloat y,jfloat lx,jfloat ly){
+ moveX=std::clamp(x,-1.0f,1.0f); moveY=std::clamp(y,-1.0f,1.0f);
+ yaw+=std::clamp(lx,-1.0f,1.0f)*.055f;
+ pitch=std::clamp(pitch-std::clamp(ly,-1.0f,1.0f)*.04f,-.85f,.85f);
 }
