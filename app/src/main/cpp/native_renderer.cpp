@@ -239,6 +239,23 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPl
  pitch=std::clamp(pitch-std::clamp(ly,-1.0f,1.0f)*.04f,-.85f,.85f);
 }
 
+extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEscapeMirror(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ // The bathroom door slams; the player is thrown back into the bedroom.
+ cameraX=0.0f;
+ cameraY=1.58f;
+ cameraZ=2.65f;
+ yaw=0.0f;
+ pitch=0.0f;
+ moveX=0.0f;
+ moveY=0.0f;
+ observerVisible=false;
+ const std::array<float,4> hidden{.27f,.25f,.23f,1.0f};
+ for(size_t i=0;i<observerPartIndices.size();++i){
+  const int index=observerPartIndices[i];
+  if(index>=0 && index<static_cast<int>(room.size())) room[index].color=hidden;
+ }
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInteract(JNIEnv*,jclass){
  // Return codes let the touch UI show a context-specific response without reading render state.
  std::lock_guard<std::mutex> stateLock(stateMutex);
