@@ -12,8 +12,9 @@ Work is underway on `feature/android-prototype`.
 - [x] Gradle/CMake Android build configuration added
 - [x] GitHub Actions debug APK workflow added
 - [ ] Verify first CI build and fix any build errors
-- [ ] Add touch controls and first-person camera
-- [ ] Add first bedroom scene and 03:33 alarm interaction
+- [x] Add first touch HUD, joystick/look input forwarding and opening-sequence state flow
+- [x] Add initial 03:33 alarm and water-bottle interaction prompts
+- [ ] Implement true 3D first-person camera, collision and bedroom geometry
 - [ ] Integrate licensed realistic 3D assets
 
 ## Design and engineering
