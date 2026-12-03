@@ -64,5 +64,6 @@ class MainActivity : Activity() {
         @JvmStatic external fun nativeToggleFlashlight(): Int
         @JvmStatic external fun nativeBeginSecondWake()
         @JvmStatic external fun nativeEndSecondWake()
+        @JvmStatic external fun nativeUseMedication(): Int
     }
 }
