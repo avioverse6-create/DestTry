@@ -110,8 +110,14 @@ void createRoom(){
  addItem(-1.05f,1.65f,-8,.18f,3.3f,8.0f,{.24f,.19f,.15f,1});
  addItem(1.05f,1.65f,-8,.18f,3.3f,8.0f,{.24f,.19f,.15f,1});
  addItem(0,3.3f,-8,2.2f,.18f,8.0f,{.12f,.105f,.095f,1});
- // Soft ceiling light in the corridor, represented by a warm fixture and its housing.
+ // Hall runner, framed family photographs and warm ceiling fixtures.
+ addItem(0,.015f,-8.0f,1.05f,.025f,5.8f,{.25f,.16f,.12f,1});
+ addItem(-.92f,2.0f,-6.0f,.035f,.72f,.92f,{.12f,.075f,.05f,1});
+ addItem(-.895f,2.0f,-6.0f,.02f,.58f,.76f,{.34f,.29f,.22f,1});
+ addItem( .92f,2.0f,-9.0f,.035f,.72f,.92f,{.12f,.075f,.05f,1});
+ addItem( .895f,2.0f,-9.0f,.02f,.58f,.76f,{.28f,.24f,.20f,1});
  addItem(0,3.12f,-7.0f,.42f,.08f,.52f,{.72f,.55f,.34f,1});
+ addItem(0,3.12f,-10.4f,.42f,.08f,.52f,{.72f,.55f,.34f,1});
  // Opening into a compact kitchen at the end of the hall.
  addItem(-2.0f,1.65f,-12,2.0f,3.3f,.18f,{.28f,.22f,.18f,1});
  addItem(2.0f,1.65f,-12,2.0f,3.3f,.18f,{.28f,.22f,.18f,1});
@@ -120,11 +126,19 @@ void createRoom(){
  addItem(-3.0f,1.65f,-15,.18f,3.3f,6.0f,{.25f,.20f,.17f,1});
  addItem(3.0f,1.65f,-15,.18f,3.3f,6.0f,{.25f,.20f,.17f,1});
  addItem(0,3.3f,-15,6.0f,.18f,6.0f,{.12f,.105f,.095f,1});
- // Kitchen cabinets and counter silhouette.
+ // Kitchen: base cabinets, worktop, wall cupboards, refrigerator and cooker.
  addItem(-1.75f,.85f,-16.8f,1.8f,1.7f,.48f,{.25f,.16f,.10f,1});
  addItem(-1.75f,1.72f,-16.8f,1.9f,.12f,.55f,{.42f,.34f,.26f,1});
+ addItem(-1.75f,2.45f,-16.85f,1.8f,.9f,.42f,{.30f,.20f,.13f,1});
+ addItem(-1.75f,2.45f,-16.62f,1.72f,.78f,.025f,{.36f,.25f,.17f,1});
  addItem(1.35f,.48f,-14.5f,1.25f,.96f,.9f,{.20f,.16f,.13f,1});
  addItem(1.35f,1.0f,-14.5f,1.3f,.08f,.94f,{.38f,.31f,.24f,1});
+ addItem(2.35f,1.05f,-16.6f,.95f,2.1f,1.05f,{.48f,.47f,.43f,1});
+ addItem(2.35f,1.10f,-16.05f,.72f,1.25f,.025f,{.22f,.23f,.23f,1});
+ addItem(1.25f,1.25f,-16.8f,.75f,.12f,.55f,{.18f,.18f,.17f,1});
+ // A small sink basin and tap on the worktop.
+ addItem(-1.75f,1.81f,-16.4f,.62f,.035f,.34f,{.52f,.53f,.50f,1});
+ addItem(-1.75f,1.96f,-16.58f,.045f,.28f,.045f,{.48f,.50f,.49f,1});
 }
 void drawCube(const DrawItem&i,const Mat4&vp){
  glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
