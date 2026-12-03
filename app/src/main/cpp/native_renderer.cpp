@@ -25,6 +25,7 @@ bool flashlightOn = false;
 bool blackoutMode = false;
 bool televisionOn = false;
 bool medicationUsed = false;
+bool powerRestored = false;
 int televisionScreenIndex = -1;
 int electricalPanelIndex = -1;
 int breakerHandleIndex = -1;
@@ -321,6 +322,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeBegin
  moveX=0.0f;
  moveY=0.0f;
  hallwayLightOn=false;
+ powerRestored=false;
  if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size()))
   room[hallwayLampIndex].color={.035f,.03f,.025f,1.0f};
  if(televisionScreenIndex>=0 && televisionScreenIndex<static_cast<int>(room.size()))
@@ -343,6 +345,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEndSe
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeUseMedication(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
  if(!equipmentCollected) return 17;
+ if(!powerRestored) return 18;
  if(medicationUsed) return 16;
  medicationUsed=true;
  return 15;
@@ -382,6 +385,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInter
   if(blackoutMode){
    blackoutMode=false;
    televisionOn=false;
+   powerRestored=true;
    hallwayLightOn=true;
    if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size()))
     room[hallwayLampIndex].color={.95f,.72f,.43f,1.0f};
