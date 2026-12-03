@@ -130,6 +130,8 @@ void createRoom(){
  addItem(4.0f,1.65f,-7.55f,5.9f,3.3f,.18f,{.31f,.29f,.26f,1});
  addItem(4.0f,1.65f,-11.45f,5.9f,3.3f,.18f,{.31f,.29f,.26f,1});
  addItem(6.95f,1.65f,-9.5f,.18f,3.3f,3.9f,{.27f,.25f,.23f,1});
+ addItem(4.0f,3.3f,-9.5f,5.9f,.18f,3.9f,{.14f,.13f,.13f,1});
+ addItem(4.1f,3.12f,-9.5f,.52f,.08f,.68f,{.62f,.56f,.45f,1});
  // Bathroom furniture blockout: bathtub, vanity, toilet and a framed mirror.
  addItem(5.55f,.42f,-10.55f,2.1f,.72f,.72f,{.72f,.70f,.65f,1});
  addItem(5.55f,.80f,-10.55f,2.0f,.08f,.68f,{.82f,.81f,.77f,1});
