@@ -11,7 +11,7 @@ import kotlin.math.min
 
 /** Touch interaction and cinematic sequence controller for 03:33. */
 class GameOverlay(context: Context) : View(context) {
-    private enum class Stage { MENU, WARNING, WAKE, ALARM, BOTTLE, BEDROOM, MIRROR_EVENT }
+    private enum class Stage { MENU, WARNING, WAKE, ALARM, BOTTLE, BEDROOM, MIRROR_EVENT, SICKNESS, BLACKOUT, SECOND_WAKE }
     private var stage = Stage.MENU
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var downX = 0f
@@ -32,6 +32,9 @@ class GameOverlay(context: Context) : View(context) {
     private var wakeStarted = 0L
     private var mirrorEventStarted = 0L
     private var panicStarted = 0L
+    private var sicknessStarted = 0L
+    private var blackoutStarted = 0L
+    private var secondWakeStarted = 0L
     private var alarmOff = false
     private var drankWater = false
     private var hint = "Пора идти на кухню."
@@ -120,6 +123,52 @@ class GameOverlay(context: Context) : View(context) {
                     postInvalidateDelayed(45)
                 } else {
                     button(canvas, RectF(w * .34f, h * .72f, w * .66f, h * .83f), "ЗАХЛОПНУТЬ ДВЕРЬ", 15f)
+                }
+            }
+            Stage.SICKNESS -> {
+                val elapsed = System.currentTimeMillis() - sicknessStarted
+                val pulse = (kotlin.math.sin(elapsed / 105.0) * .5 + .5).toFloat()
+                paint.color = Color.argb((35 + pulse * 55).toInt(), 70, 5, 10)
+                canvas.drawRect(0f, 0f, w, h, paint)
+                paint.color = Color.argb(45, 205, 210, 220)
+                for (i in 0..10) {
+                    val radius = (i * min(w, h) * .075f + elapsed * .035f) % (min(w, h) * .8f)
+                    canvas.drawCircle(w * .5f, h * .5f, radius, paint)
+                }
+                text(canvas, "В ГОЛОВЕ ЗВЕНИТ…", w * .5f, h * .47f, 23f, Color.rgb(220, 205, 195))
+                text(canvas, "ТЫ НЕ ДОЛЖЕН БЫЛ ЭТО БРАТЬ", w * .5f, h * .54f, 13f, Color.rgb(175, 95, 90))
+                if (elapsed >= 2300L) {
+                    MainActivity.nativeBeginSecondWake()
+                    blackoutStarted = System.currentTimeMillis()
+                    stage = Stage.BLACKOUT
+                }
+                postInvalidateDelayed(35)
+            }
+            Stage.BLACKOUT -> {
+                paint.color = Color.BLACK
+                canvas.drawRect(0f, 0f, w, h, paint)
+                text(canvas, "03:33", w * .5f, h * .52f, 26f, Color.rgb(75, 75, 80))
+                if (System.currentTimeMillis() - blackoutStarted >= 1700L) {
+                    secondWakeStarted = System.currentTimeMillis()
+                    MainActivity.nativeEndSecondWake()
+                    stage = Stage.SECOND_WAKE
+                }
+                postInvalidateDelayed(35)
+            }
+            Stage.SECOND_WAKE -> {
+                val elapsed = (System.currentTimeMillis() - secondWakeStarted).coerceAtLeast(0L)
+                val open = (elapsed / 1900f).coerceIn(0f, 1f)
+                paint.color = Color.BLACK
+                canvas.drawRect(0f, 0f, w, h * (0.5f - open * .52f), paint)
+                canvas.drawRect(0f, h * (0.5f + open * .52f), w, h, paint)
+                val flicker = if ((elapsed / 115L) % 7L == 0L) 0.35f else 1f
+                text(canvas, "03:33", w * .5f, h * .50f, min(w, h) * .075f,
+                    Color.argb((155 * flicker).toInt(), 130, 170, 175))
+                if (elapsed < 2200L) {
+                    postInvalidateDelayed(35)
+                } else {
+                    stage = Stage.BEDROOM
+                    hint = "Вы снова очнулись. В доме темно. Включите фонарик."
                 }
             }
             Stage.BEDROOM -> {
@@ -231,7 +280,9 @@ class GameOverlay(context: Context) : View(context) {
                                 8 -> "Вы закрыли тумбочку."
                                 9 -> {
                                     equipmentCollected = true
-                                    "Вы забрали пистолет, патроны, фонарик, лекарство и сигареты."
+                                    sicknessStarted = System.currentTimeMillis()
+                                    stage = Stage.SICKNESS
+                                    "Вы забрали вещи. Внезапно вам становится плохо…"
                                 }
                                 else -> "Рядом нет предмета, с которым можно взаимодействовать."
                             }
@@ -263,6 +314,7 @@ class GameOverlay(context: Context) : View(context) {
                             panicStarted = System.currentTimeMillis()
                             hint = "Дверь ванной захлопнулась. Не оборачивайтесь. Осмотритесь в спальне."
                         }
+                        Stage.SICKNESS, Stage.BLACKOUT, Stage.SECOND_WAKE -> Unit
                         else -> Unit
                     }
                 }
