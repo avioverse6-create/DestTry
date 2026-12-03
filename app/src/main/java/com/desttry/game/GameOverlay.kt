@@ -31,6 +31,7 @@ class GameOverlay(context: Context) : View(context) {
     private var flashlightOn = false
     private var selectedInventoryItem = -1
     private var medicationUsed = false
+    private var medicationEffectStarted = 0L
     private var wakeStarted = 0L
     private var mirrorEventStarted = 0L
     private var panicStarted = 0L
@@ -186,6 +187,19 @@ class GameOverlay(context: Context) : View(context) {
                         panicStarted = 0L
                     }
                 }
+                if (medicationEffectStarted > 0L) {
+                    val elapsed = System.currentTimeMillis() - medicationEffectStarted
+                    if (elapsed < 2600L) {
+                        val strength = (1f - elapsed / 2600f).coerceIn(0f, 1f)
+                        paint.color = Color.argb((strength * 38f).toInt(), 145, 180, 190)
+                        canvas.drawRect(0f, 0f, w, h, paint)
+                        text(canvas, "ЗВОН В ГОЛОВЕ СТИХАЕТ", w * .5f, h * .90f, 12f,
+                            Color.argb((strength * 220f).toInt(), 190, 215, 220))
+                        postInvalidateDelayed(45)
+                    } else {
+                        medicationEffectStarted = 0L
+                    }
+                }
                 text(canvas, "СПАЛЬНЯ", w * .5f, h * .08f, 15f, Color.LTGRAY)
                 panel(canvas, RectF(w * .34f, h * .12f, w * .66f, h * .20f), 125)
                 text(canvas, hint, w * .5f, h * .17f, 14f)
@@ -275,10 +289,13 @@ class GameOverlay(context: Context) : View(context) {
                             when (MainActivity.nativeUseMedication()) {
                                 15 -> {
                                     medicationUsed = true
+                                    medicationEffectStarted = System.currentTimeMillis()
                                     selectedInventoryItem = -1
                                     hint = "Вы приняли препарат. Звон в голове стал тише."
+                                    postInvalidateDelayed(45)
                                 }
                                 16 -> hint = "Вы уже приняли это лекарство."
+                                18 -> hint = "Сначала восстановите электричество в кладовой."
                                 else -> hint = "Лекарства нет в инвентаре."
                             }
                         } else {
@@ -313,7 +330,7 @@ class GameOverlay(context: Context) : View(context) {
                                     stage = Stage.SICKNESS
                                     "Вы забрали вещи. Внезапно вам становится плохо…"
                                 }
-                                13 -> "Автомат щёлкнул. Электричество вернулось. Откройте инвентарь, выберите лекарство и нажмите «Использовать»."
+                                13 -> "Электричество вернулось. Теперь откройте инвентарь и используйте лекарство."
                                 14 -> "Электричество уже работает."
                                 else -> "Рядом нет предмета, с которым можно взаимодействовать."
                             }
