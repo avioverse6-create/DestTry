@@ -19,12 +19,16 @@ std::mutex stateMutex;
 bool hallwayLightOn = false;
 bool kitchenTapOn = false;
 bool observerVisible = false;
+bool drawerOpen = false;
+bool equipmentCollected = false;
 int kitchenWaterIndex = -1;
 std::array<int,7> observerPartIndices{-1,-1,-1,-1,-1,-1,-1};
 int hallwayLampIndex = -1;
 int hallwaySwitchIndex = -1;
 int bedroomDoorClosedIndex = -1;
 int bedroomDoorHandleIndex = -1;
+int drawerFaceIndex = -1;
+std::array<int,5> equipmentIndices{-1,-1,-1,-1,-1};
 
 struct Vec3 { float x,y,z; };
 using Mat4 = std::array<float,16>;
@@ -118,6 +122,13 @@ void createRoom(){
  addItem(1.05f,.42f,-2.15f,.78f,.84f,.72f,{.24f,.14f,.09f,1});
  addItem(1.05f,.91f,-2.15f,.76f,.08f,.70f,{.34f,.21f,.13f,1});
  addItem(1.05f,1.06f,-2.15f,.25f,.18f,.18f,{.16f,.12f,.10f,1});
+ // Bedside drawer and equipment props; these are interaction blockout meshes pending licensed final assets.
+ drawerFaceIndex=addItem(1.05f,.36f,-1.77f,.62f,.34f,.055f,{.18f,.105f,.065f,1});
+ equipmentIndices[0]=addItem(.82f,.91f,-2.18f,.28f,.10f,.14f,{.045f,.05f,.055f,1}); // pistol silhouette
+ equipmentIndices[1]=addItem(1.18f,.91f,-2.18f,.10f,.22f,.10f,{.72f,.66f,.42f,1}); // flashlight
+ equipmentIndices[2]=addItem(1.42f,.91f,-2.18f,.16f,.08f,.10f,{.35f,.32f,.28f,1}); // medication
+ equipmentIndices[3]=addItem(.82f,.91f,-1.88f,.18f,.08f,.10f,{.42f,.38f,.34f,1}); // ammunition
+ equipmentIndices[4]=addItem(1.22f,.91f,-1.88f,.12f,.08f,.08f,{.28f,.22f,.18f,1}); // cigarettes
  addItem(1.05f,1.065f,-2.045f,.17f,.11f,.012f,{.95f,.20f,.12f,1});
  // Door casing, corridor floor, ceiling and warm wood trim.
  addItem(-.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
@@ -269,6 +280,34 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEscap
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInteract(JNIEnv*,jclass){
  // Return codes let the touch UI show a context-specific response without reading render state.
  std::lock_guard<std::mutex> stateLock(stateMutex);
+ // The bedside drawer is accessible from the side of the bed.
+ if(cameraX >= 0.25f && cameraX <= 1.85f && cameraZ >= -3.25f && cameraZ <= -1.0f){
+  if(!drawerOpen){
+   drawerOpen=true;
+   if(drawerFaceIndex>=0 && drawerFaceIndex<static_cast<int>(room.size()))
+    room[drawerFaceIndex].color={.34f,.20f,.12f,1.0f};
+   return 7;
+  }
+  if(!equipmentCollected){
+   equipmentCollected=true;
+   for(size_t i=0;i<equipmentIndices.size();++i){
+    const int index=equipmentIndices[i];
+    if(index>=0 && index<static_cast<int>(room.size())){
+     const std::array<std::array<float,4>,5> colors{{
+      {{.025f,.028f,.035f,1.0f}},{{.82f,.76f,.58f,1.0f}},{{.42f,.62f,.34f,1.0f}},
+      {{.58f,.52f,.42f,1.0f}},{{.36f,.25f,.18f,1.0f}}
+     }};
+     room[index].color=colors[i];
+    }
+   }
+   return 9;
+  }
+  drawerOpen=false;
+  if(drawerFaceIndex>=0 && drawerFaceIndex<static_cast<int>(room.size()))
+   room[drawerFaceIndex].color={.18f,.105f,.065f,1.0f};
+  return 8;
+ }
+
  if(cameraZ >= -7.45f && cameraZ <= -5.75f && cameraX <= -0.42f){
   hallwayLightOn=!hallwayLightOn;
   if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size())){
