@@ -25,6 +25,8 @@ bool flashlightOn = false;
 bool blackoutMode = false;
 bool televisionOn = false;
 int televisionScreenIndex = -1;
+int electricalPanelIndex = -1;
+int breakerHandleIndex = -1;
 int kitchenWaterIndex = -1;
 std::array<int,7> observerPartIndices{-1,-1,-1,-1,-1,-1,-1};
 int hallwayLampIndex = -1;
@@ -205,7 +207,20 @@ void createRoom(){
  addItem(2.0f,1.65f,-12,2.0f,3.3f,.18f,{.28f,.22f,.18f,1});
  addItem(0,2.95f,-12,2.0f,.7f,.18f,{.28f,.22f,.18f,1});
  addItem(0,-.12f,-15,6.0f,.24f,6.0f,{.18f,.15f,.12f,1});
- addItem(-3.0f,1.65f,-15,.18f,3.3f,6.0f,{.25f,.20f,.17f,1});
+ // Kitchen's left wall has an opening into the attached storage room.
+ addItem(-3.0f,1.65f,-13.05f,.18f,3.3f,2.1f,{.25f,.20f,.17f,1});
+ addItem(-3.0f,1.65f,-16.95f,.18f,3.3f,2.1f,{.25f,.20f,.17f,1});
+ addItem(-3.0f,1.05f,-14.0f,.16f,2.1f,.12f,{.16f,.095f,.06f,1});
+ addItem(-3.0f,1.05f,-16.0f,.16f,2.1f,.12f,{.16f,.095f,.06f,1});
+ // Connected storage room with a reachable electrical breaker panel.
+ addItem(-6.0f,-.12f,-15.0f,6.0f,.24f,6.0f,{.16f,.14f,.12f,1});
+ addItem(-9.0f,1.65f,-15.0f,.18f,3.3f,6.0f,{.22f,.19f,.17f,1});
+ addItem(-6.0f,1.65f,-12.0f,6.0f,3.3f,.18f,{.22f,.19f,.17f,1});
+ addItem(-6.0f,1.65f,-18.0f,6.0f,3.3f,.18f,{.22f,.19f,.17f,1});
+ addItem(-6.0f,3.3f,-15.0f,6.0f,.18f,6.0f,{.12f,.11f,.10f,1});
+ electricalPanelIndex=addItem(-8.78f,1.62f,-15.0f,.12f,1.05f,1.0f,{.09f,.10f,.11f,1});
+ breakerHandleIndex=addItem(-8.69f,1.62f,-15.0f,.08f,.30f,.14f,{.22f,.18f,.12f,1});
+ addItem(-8.72f,2.28f,-15.0f,.04f,.12f,.34f,{.20f,.04f,.035f,1});
  addItem(3.0f,1.65f,-15,.18f,3.3f,6.0f,{.25f,.20f,.17f,1});
  addItem(0,3.3f,-15,6.0f,.18f,6.0f,{.12f,.105f,.095f,1});
  // Kitchen: base cabinets, worktop, wall cupboards, refrigerator and cooker.
@@ -265,6 +280,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
   cameraX=std::clamp(cameraX,-.72f,5.75f);
  }else{
   float sideLimit = cameraZ > -4.25f ? 3.45f : (cameraZ > -12.1f ? .72f : 2.45f);
+  if(cameraZ < -13.8f && cameraZ > -16.2f) sideLimit=8.35f;
   cameraX=std::clamp(cameraX,-sideLimit,sideLimit);
  }
  // Once inside the bathroom, keep the player between its front and rear walls.
@@ -336,6 +352,22 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEscap
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeInteract(JNIEnv*,jclass){
  // Return codes let the touch UI show a context-specific response without reading render state.
  std::lock_guard<std::mutex> stateLock(stateMutex);
+ // The electrical breaker is at the far wall of the attached storage room.
+ if(cameraX <= -7.25f && cameraX >= -8.75f && cameraZ >= -16.0f && cameraZ <= -14.0f){
+  if(blackoutMode){
+   blackoutMode=false;
+   televisionOn=false;
+   hallwayLightOn=true;
+   if(hallwayLampIndex>=0 && hallwayLampIndex<static_cast<int>(room.size()))
+    room[hallwayLampIndex].color={.95f,.72f,.43f,1.0f};
+   if(televisionScreenIndex>=0 && televisionScreenIndex<static_cast<int>(room.size()))
+    room[televisionScreenIndex].color={.015f,.018f,.022f,1.0f};
+   if(breakerHandleIndex>=0 && breakerHandleIndex<static_cast<int>(room.size()))
+    room[breakerHandleIndex].color={.22f,.62f,.28f,1.0f};
+   return 13;
+  }
+  return 14;
+ }
  // The bedside drawer is accessible from the side of the bed.
  if(cameraX >= 0.25f && cameraX <= 1.85f && cameraZ >= -3.25f && cameraZ <= -1.0f){
   if(!drawerOpen){
