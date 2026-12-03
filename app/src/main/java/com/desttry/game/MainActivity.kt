@@ -66,5 +66,7 @@ class MainActivity : Activity() {
         @JvmStatic external fun nativeEndSecondWake()
         @JvmStatic external fun nativeUseMedication(): Int
         @JvmStatic external fun nativeGetStorageBearing(): Float
+        @JvmStatic external fun nativeGetRedCactusState(): Int
+        @JvmStatic external fun nativeResetGame()
     }
 }
