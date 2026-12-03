@@ -27,6 +27,7 @@ class GameOverlay(context: Context) : View(context) {
     private var lookLastX = 0f
     private var lookLastY = 0f
     private var inventoryOpen = false
+    private var equipmentCollected = false
     private var wakeStarted = 0L
     private var mirrorEventStarted = 0L
     private var panicStarted = 0L
@@ -143,9 +144,17 @@ class GameOverlay(context: Context) : View(context) {
                 if (inventoryOpen) {
                     panel(canvas, RectF(w * .66f, h * .22f, w * .96f, h * .68f), 235)
                     text(canvas, "КАРМАНЫ", w * .81f, h * .32f, 16f)
-                    text(canvas, "Пока пусто", w * .81f, h * .44f, 14f, Color.LTGRAY)
-                    text(canvas, "Предметы появятся", w * .81f, h * .50f, 12f, Color.LTGRAY)
-                    text(canvas, "здесь после подбора.", w * .81f, h * .55f, 12f, Color.LTGRAY)
+                    if (equipmentCollected) {
+                        text(canvas, "ПИСТОЛЕТ", w * .81f, h * .41f, 13f, Color.LTGRAY)
+                        text(canvas, "ПАТРОНЫ", w * .81f, h * .46f, 13f, Color.LTGRAY)
+                        text(canvas, "ФОНАРИК", w * .81f, h * .51f, 13f, Color.LTGRAY)
+                        text(canvas, "ЛЕКАРСТВО", w * .81f, h * .56f, 13f, Color.LTGRAY)
+                        text(canvas, "СИГАРЕТЫ", w * .81f, h * .61f, 13f, Color.LTGRAY)
+                    } else {
+                        text(canvas, "Пока пусто", w * .81f, h * .44f, 14f, Color.LTGRAY)
+                        text(canvas, "Предметы появятся", w * .81f, h * .50f, 12f, Color.LTGRAY)
+                        text(canvas, "здесь после подбора.", w * .81f, h * .55f, 12f, Color.LTGRAY)
+                    }
                     text(canvas, "КОСНИТЕСЬ ≡, ЧТОБЫ ЗАКРЫТЬ", w * .81f, h * .63f, 9f, Color.GRAY)
                 }
                 paint.color = Color.argb(65, 230, 230, 240)
@@ -204,6 +213,12 @@ class GameOverlay(context: Context) : View(context) {
                                 3 -> "Вы закрыли кран."
                                 4 -> "Свет в коридоре погас."
                                 6 -> "Отражение снова исчезло."
+                                7 -> "Вы открыли тумбочку. Внутри лежат необходимые вещи."
+                                8 -> "Вы закрыли тумбочку."
+                                9 -> {
+                                    equipmentCollected = true
+                                    "Вы забрали пистолет, патроны, фонарик, лекарство и сигареты."
+                                }
                                 else -> "Рядом нет предмета, с которым можно взаимодействовать."
                             }
                         }
