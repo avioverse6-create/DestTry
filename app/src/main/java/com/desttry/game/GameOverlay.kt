@@ -200,6 +200,25 @@ class GameOverlay(context: Context) : View(context) {
                         medicationEffectStarted = 0L
                     }
                 }
+                val objectiveBearing = MainActivity.nativeGetStorageBearing()
+                if (objectiveBearing < 900f) {
+                    panel(canvas, RectF(w * .035f, h * .055f, w * .205f, h * .205f), 150)
+                    text(canvas, "КЛАДОВАЯ", w * .12f, h * .09f, 10f, Color.LTGRAY)
+                    val arrowX = w * .12f
+                    val arrowY = h * .145f
+                    canvas.save()
+                    canvas.rotate(Math.toDegrees(objectiveBearing.toDouble()).toFloat(), arrowX, arrowY)
+                    val arrow = android.graphics.Path().apply {
+                        moveTo(arrowX, arrowY - h * .035f)
+                        lineTo(arrowX - h * .018f, arrowY + h * .018f)
+                        lineTo(arrowX, arrowY + h * .008f)
+                        lineTo(arrowX + h * .018f, arrowY + h * .018f)
+                        close()
+                    }
+                    paint.color = Color.rgb(225, 205, 155)
+                    canvas.drawPath(arrow, paint)
+                    canvas.restore()
+                }
                 text(canvas, "СПАЛЬНЯ", w * .5f, h * .08f, 15f, Color.LTGRAY)
                 panel(canvas, RectF(w * .34f, h * .12f, w * .66f, h * .20f), 125)
                 text(canvas, hint, w * .5f, h * .17f, 14f)
