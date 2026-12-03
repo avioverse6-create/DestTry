@@ -9,10 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.min
 
-/**
- * Temporary interaction/HUD layer for the first playable sequence.
- * All visual elements are intentionally UI, not final 3D environment assets.
- */
+/** Touch interaction and cinematic sequence controller for 03:33. */
 class GameOverlay(context: Context) : View(context) {
     private enum class Stage { MENU, WARNING, WAKE, ALARM, BOTTLE, BEDROOM }
     private var stage = Stage.MENU
@@ -23,10 +20,12 @@ class GameOverlay(context: Context) : View(context) {
     private var lastY = 0f
     private var moveX = 0f
     private var moveY = 0f
-    private var lookX = 0f
-    private var lookY = 0f
     private var joystickActive = false
     private var lookActive = false
+    private var wakeStarted = 0L
+    private var alarmOff = false
+    private var drankWater = false
+    private var hint = "Пора идти на кухню."
 
     private fun text(c: Canvas, value: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE) {
         paint.color = color
@@ -35,15 +34,18 @@ class GameOverlay(context: Context) : View(context) {
         paint.textAlign = Paint.Align.CENTER
         c.drawText(value, x, y, paint)
     }
-
     private fun panel(c: Canvas, rect: RectF, alpha: Int = 190) {
         paint.color = Color.argb(alpha, 8, 10, 15)
-        c.drawRoundRect(rect, 18f, 18f, paint)
-        paint.color = Color.argb(150, 210, 210, 220)
+        c.drawRoundRect(rect, 16f, 16f, paint)
+        paint.color = Color.argb(145, 210, 210, 220)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.5f
-        c.drawRoundRect(rect, 18f, 18f, paint)
+        paint.strokeWidth = 1.4f
+        c.drawRoundRect(rect, 16f, 16f, paint)
         paint.style = Paint.Style.FILL
+    }
+    private fun button(c: Canvas, rect: RectF, label: String, size: Float = 18f) {
+        panel(c, rect, 225)
+        text(c, label, rect.centerX(), rect.centerY() + size * .34f, size)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -54,39 +56,46 @@ class GameOverlay(context: Context) : View(context) {
             Stage.MENU -> {
                 text(canvas, "03:33", w / 2, h * .37f, min(w, h) * .13f)
                 text(canvas, "НЕ ВСЁ, ЧТО ТЫ ВИДИШЬ, СУЩЕСТВУЕТ", w / 2, h * .45f, 15f, Color.LTGRAY)
-                val r = RectF(w * .39f, h * .58f, w * .61f, h * .70f)
-                panel(canvas, r, 220)
-                text(canvas, "ИГРАТЬ", w / 2, h * .655f, 22f)
+                button(canvas, RectF(w * .39f, h * .58f, w * .61f, h * .70f), "ИГРАТЬ", 22f)
             }
             Stage.WARNING -> {
-                panel(canvas, RectF(w * .12f, h * .13f, w * .88f, h * .87f), 235)
-                text(canvas, "ПРЕДУПРЕЖДЕНИЕ", w / 2, h * .25f, 24f, Color.rgb(220, 65, 65))
-                text(canvas, "Игра содержит интенсивные сцены ужаса,", w / 2, h * .36f, 17f)
-                text(canvas, "громкие внезапные звуки, вспышки и искажения.", w / 2, h * .42f, 17f)
-                text(canvas, "При фоточувствительной эпилепсии будьте особенно осторожны.", w / 2, h * .49f, 15f)
-                text(canvas, "Настройте громкость. Можно уменьшить вспышки в настройках.", w / 2, h * .56f, 15f)
-                panel(canvas, RectF(w * .39f, h * .68f, w * .61f, h * .78f), 220)
-                text(canvas, "ПРОДОЛЖИТЬ", w / 2, h * .745f, 18f)
+                panel(canvas, RectF(w * .10f, h * .11f, w * .90f, h * .89f), 240)
+                text(canvas, "ПРЕДУПРЕЖДЕНИЕ", w / 2, h * .24f, 24f, Color.rgb(220, 65, 65))
+                text(canvas, "Игра содержит интенсивные сцены ужаса,", w / 2, h * .35f, 17f)
+                text(canvas, "громкие внезапные звуки, вспышки и искажения.", w / 2, h * .41f, 17f)
+                text(canvas, "При фоточувствительной эпилепсии возможен риск приступа.", w / 2, h * .49f, 14f)
+                text(canvas, "При необходимости уменьшите вспышки и громкость.", w / 2, h * .56f, 15f)
+                button(canvas, RectF(w * .34f, h * .69f, w * .66f, h * .80f), "ПРОДОЛЖИТЬ", 17f)
             }
             Stage.WAKE -> {
-                text(canvas, "…", w / 2, h * .46f, 52f, Color.GRAY)
-                text(canvas, "Вы медленно открываете глаза", w / 2, h * .88f, 17f, Color.LTGRAY)
-                text(canvas, "КОСНИТЕСЬ, ЧТОБЫ ПРОСНУТЬСЯ", w / 2, h * .94f, 12f, Color.GRAY)
+                val elapsed = (System.currentTimeMillis() - wakeStarted).coerceAtLeast(0L)
+                val progress = (elapsed / 2400f).coerceIn(0f, 1f)
+                paint.color = Color.BLACK
+                canvas.drawRect(0f, 0f, w, h * (0.5f - progress * .5f), paint)
+                canvas.drawRect(0f, h * (0.5f + progress * .5f), w, h, paint)
+                text(canvas, "Вы медленно приходите в себя…", w / 2, h * .91f, 16f, Color.LTGRAY)
+                if (progress < 1f) postInvalidateDelayed(32)
+                else text(canvas, "КОСНИТЕСЬ, ЧТОБЫ ОТКРЫТЬ ГЛАЗА", w / 2, h * .96f, 11f, Color.GRAY)
             }
             Stage.ALARM -> {
-                panel(canvas, RectF(w * .34f, h * .22f, w * .66f, h * .72f), 225)
-                text(canvas, "03:33", w / 2, h * .43f, min(w, h) * .13f, Color.rgb(255, 95, 70))
-                text(canvas, "БУДИЛЬНИК ЗВОНИТ", w / 2, h * .51f, 15f, Color.LTGRAY)
-                text(canvas, "КОСНИТЕСЬ, ЧТОБЫ ВЫКЛЮЧИТЬ", w / 2, h * .63f, 14f)
+                panel(canvas, RectF(w * .30f, h * .17f, w * .70f, h * .78f), 230)
+                text(canvas, "ТУМБОЧКА", w / 2, h * .27f, 14f, Color.LTGRAY)
+                text(canvas, "03:33", w / 2, h * .46f, min(w, h) * .15f, Color.rgb(255, 95, 70))
+                text(canvas, if (alarmOff) "ТИШИНА" else "БУДИЛЬНИК ЗВОНИТ", w / 2, h * .55f, 15f, Color.LTGRAY)
+                button(canvas, RectF(w * .36f, h * .63f, w * .64f, h * .73f), if (alarmOff) "ВЗЯТЬ БУТЫЛКУ" else "ВЫКЛЮЧИТЬ", 15f)
             }
             Stage.BOTTLE -> {
-                text(canvas, "Вы берёте бутылку воды с тумбочки.", w / 2, h * .82f, 17f)
-                text(canvas, "КОСНИТЕСЬ, ЧТОБЫ ОТКРЫТЬ И СДЕЛАТЬ ГЛОТОК", w / 2, h * .90f, 13f)
+                text(canvas, "На тумбочке стоит бутылка воды.", w / 2, h * .78f, 17f)
+                text(canvas, if (drankWater) "Вы делаете последний глоток." else "Крышка тихо щёлкает.", w / 2, h * .84f, 14f, Color.LTGRAY)
+                button(canvas, RectF(w * .35f, h * .87f, w * .65f, h * .96f), if (drankWater) "ВСТАТЬ С КРОВАТИ" else "ОТКРЫТЬ И ВЫПИТЬ", 14f)
             }
             Stage.BEDROOM -> {
-                text(canvas, "СПАЛЬНЯ", w * .5f, h * .09f, 15f, Color.LTGRAY)
-                text(canvas, "Пора идти на кухню.", w * .5f, h * .83f, 17f)
-                // Temporary mobile controls; gameplay input is forwarded to the native layer.
+                text(canvas, "СПАЛЬНЯ", w * .5f, h * .08f, 15f, Color.LTGRAY)
+                panel(canvas, RectF(w * .34f, h * .12f, w * .66f, h * .20f), 125)
+                text(canvas, hint, w * .5f, h * .17f, 14f)
+                paint.color = Color.argb(125, 12, 14, 18)
+                canvas.drawCircle(w * .94f, h * .12f, h * .055f, paint)
+                text(canvas, "≡", w * .94f, h * .14f, 25f)
                 paint.color = Color.argb(65, 230, 230, 240)
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 3f
@@ -94,7 +103,7 @@ class GameOverlay(context: Context) : View(context) {
                 canvas.drawCircle(w * .13f + moveX * h * .07f, h * .78f - moveY * h * .07f, h * .045f, paint)
                 canvas.drawCircle(w * .88f, h * .72f, h * .08f, paint)
                 paint.style = Paint.Style.FILL
-                text(canvas, "СМОТРЕТЬ", w * .88f, h * .86f, 11f, Color.LTGRAY)
+                text(canvas, "ОСМОТРЕТЬСЯ", w * .88f, h * .86f, 10f, Color.LTGRAY)
             }
         }
     }
@@ -108,15 +117,25 @@ class GameOverlay(context: Context) : View(context) {
                 lastX = event.x; lastY = event.y
                 if (stage == Stage.BEDROOM) {
                     joystickActive = event.x < w * .32f && event.y > h * .48f
-                    lookActive = event.x >= w * .55f
-                }
-                if (stage != Stage.BEDROOM) {
+                    lookActive = event.x >= w * .55f && event.y > h * .25f
+                } else {
                     when (stage) {
-                        Stage.MENU -> if (event.y > h * .52f) stage = Stage.WARNING
-                        Stage.WARNING -> if (event.y > h * .62f) stage = Stage.WAKE
-                        Stage.WAKE -> stage = Stage.ALARM
-                        Stage.ALARM -> stage = Stage.BOTTLE
-                        Stage.BOTTLE -> stage = Stage.BEDROOM
+                        Stage.MENU -> if (event.y in (h * .55f)..(h * .74f)) stage = Stage.WARNING
+                        Stage.WARNING -> if (event.y in (h * .66f)..(h * .84f)) {
+                            stage = Stage.WAKE
+                            wakeStarted = System.currentTimeMillis()
+                            postInvalidateDelayed(32)
+                        }
+                        Stage.WAKE -> if (System.currentTimeMillis() - wakeStarted >= 1800L) stage = Stage.ALARM
+                        Stage.ALARM -> if (event.y > h * .60f && event.x in (w * .30f)..(w * .70f)) {
+                            if (!alarmOff) alarmOff = true else stage = Stage.BOTTLE
+                        }
+                        Stage.BOTTLE -> if (event.y > h * .84f) {
+                            if (!drankWater) drankWater = true else {
+                                stage = Stage.BEDROOM
+                                hint = "Пора выйти из спальни и найти кухню."
+                            }
+                        }
                         else -> Unit
                     }
                 }
@@ -129,12 +148,9 @@ class GameOverlay(context: Context) : View(context) {
                 if (joystickActive) {
                     moveX = ((event.x - downX) / (h * .13f)).coerceIn(-1f, 1f)
                     moveY = ((downY - event.y) / (h * .13f)).coerceIn(-1f, 1f)
+                    MainActivity.nativeSetPlayerInput(moveX, moveY, 0f, 0f)
                 }
-                if (lookActive) {
-                    lookX = dx.coerceIn(-1f, 1f)
-                    lookY = dy.coerceIn(-1f, 1f)
-                }
-                MainActivity.nativeSetPlayerInput(moveX, moveY, lookX, lookY)
+                if (lookActive) MainActivity.nativeSetPlayerInput(0f, 0f, dx.coerceIn(-1f, 1f), dy.coerceIn(-1f, 1f))
                 lastX = event.x; lastY = event.y
                 invalidate()
                 return true
@@ -142,7 +158,7 @@ class GameOverlay(context: Context) : View(context) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 joystickActive = false
                 lookActive = false
-                moveX = 0f; moveY = 0f; lookX = 0f; lookY = 0f
+                moveX = 0f; moveY = 0f
                 MainActivity.nativeSetPlayerInput(0f, 0f, 0f, 0f)
                 invalidate()
                 return true
