@@ -105,8 +105,7 @@ void createRoom(){
  addItem(2.65f,1.05f,-3.82f,.78f,1.92f,.025f,{.035f,.028f,.025f,1});
 }
 void drawCube(const DrawItem&i,const Mat4&vp){
- std::vector<float> verts; verts.reserve(216); addCube(verts,i.x,i.y,i.z,i.sx,i.sy,i.sz);
-  glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
+ glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
  glDrawArrays(GL_TRIANGLES,i.firstVertex,36);
 }
 void createPipeline(){
