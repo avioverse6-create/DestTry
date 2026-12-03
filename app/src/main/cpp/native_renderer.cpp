@@ -10,7 +10,7 @@
 
 namespace {
 GLuint program = 0, vao = 0, vbo = 0;
-GLint mvpLocation = -1, colorLocation = -1, hallLightLocation = -1;
+GLint mvpLocation = -1, colorLocation = -1, hallLightLocation = -1, flashlightLocation = -1, cameraPositionLocation = -1, cameraForwardLocation = -1;
 float moveX = 0.0f, moveY = 0.0f;
 float cameraX = 0.0f, cameraY = 1.58f, cameraZ = 3.2f;
 float yaw = 0.0f, pitch = 0.0f;
@@ -21,6 +21,7 @@ bool kitchenTapOn = false;
 bool observerVisible = false;
 bool drawerOpen = false;
 bool equipmentCollected = false;
+bool flashlightOn = false;
 int kitchenWaterIndex = -1;
 std::array<int,7> observerPartIndices{-1,-1,-1,-1,-1,-1,-1};
 int hallwayLampIndex = -1;
@@ -49,16 +50,25 @@ in vec3 vNormal;
 in vec3 vWorldPosition;
 uniform vec4 uColor;
 uniform float uHallLightOn;
+uniform float uFlashlightOn;
+uniform vec3 uCameraPosition;
+uniform vec3 uCameraForward;
 out vec4 fragColor;
 void main(){
  vec3 n=normalize(vNormal);
  vec3 lightDir=normalize(vec3(-0.35,0.82,0.48));
  float diffuse=max(dot(n,lightDir),0.0);
- float ambient=0.32;
- float light=ambient+diffuse*0.68;
+ float ambient=0.16;
+ float light=ambient+diffuse*0.30;
  float distanceToLamp=length(vWorldPosition-vec3(0.0,2.85,-7.0));
  float hallGlow=uHallLightOn*max(0.0,1.0-distanceToLamp/5.5)*0.55;
- fragColor=vec4(uColor.rgb*(light+hallGlow),uColor.a);
+ vec3 toSurface=vWorldPosition-uCameraPosition;
+ float flashlightDistance=length(toSurface);
+ float cone= smoothstep(0.78,0.94,dot(normalize(uCameraForward),normalize(toSurface)));
+ float flashlightFalloff=max(0.0,1.0-flashlightDistance/10.0);
+ float flashlightDiffuse=max(dot(n,-normalize(toSurface)),0.0);
+ float flashlight= uFlashlightOn*cone*flashlightFalloff*flashlightDiffuse*2.8;
+ fragColor=vec4(uColor.rgb*(light+hallGlow+flashlight),uColor.a);
 }
 )";
 
@@ -205,13 +215,16 @@ void createRoom(){
 }
 void drawCube(const DrawItem&i,const Mat4&vp){
  glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data()); glUniform1f(hallLightLocation,hallwayLightOn?1.0f:0.0f);
+ glUniform1f(flashlightLocation,flashlightOn?1.0f:0.0f);
+ glUniform3f(cameraPositionLocation,cameraX,cameraY,cameraZ);
+ glUniform3f(cameraForwardLocation,std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
  glDrawArrays(GL_TRIANGLES,i.firstVertex,36);
 }
 void createPipeline(){
  GLuint vs=compileShader(GL_VERTEX_SHADER,kVertexShader),fs=compileShader(GL_FRAGMENT_SHADER,kFragmentShader); if(!vs||!fs)return;
  program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program); glDeleteShader(vs); glDeleteShader(fs);
  GLint ok=GL_FALSE; glGetProgramiv(program,GL_LINK_STATUS,&ok); if(ok!=GL_TRUE){glDeleteProgram(program);program=0;return;}
- mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor"); hallLightLocation=glGetUniformLocation(program,"uHallLightOn");
+ mvpLocation=glGetUniformLocation(program,"uMVP"); colorLocation=glGetUniformLocation(program,"uColor"); hallLightLocation=glGetUniformLocation(program,"uHallLightOn"); flashlightLocation=glGetUniformLocation(program,"uFlashlightOn"); cameraPositionLocation=glGetUniformLocation(program,"uCameraPosition"); cameraForwardLocation=glGetUniformLocation(program,"uCameraForward");
  glGenVertexArrays(1,&vao); glGenBuffers(1,&vbo); createRoom();
  for(auto &item:room){ item.firstVertex=static_cast<GLint>(sceneVertices.size()/6); addCube(sceneVertices,item.x,item.y,item.z,item.sx,item.sy,item.sz); }
  glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(sceneVertices.size()*sizeof(float)),sceneVertices.data(),GL_STATIC_DRAW);
@@ -256,6 +269,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeSetPl
  pitch=std::clamp(pitch-std::clamp(ly,-1.0f,1.0f)*.04f,-.85f,.85f);
 }
 
+extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeToggleFlashlight(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ if(!equipmentCollected) return 12;
+ flashlightOn=!flashlightOn;
+ return flashlightOn ? 10 : 11;
+}
 extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEscapeMirror(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
  // The bathroom door slams; the player is thrown back into the bedroom.
