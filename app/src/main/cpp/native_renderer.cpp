@@ -24,6 +24,7 @@ bool equipmentCollected = false;
 bool flashlightOn = false;
 bool blackoutMode = false;
 bool televisionOn = false;
+bool medicationUsed = false;
 int televisionScreenIndex = -1;
 int electricalPanelIndex = -1;
 int breakerHandleIndex = -1;
@@ -338,6 +339,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeEndSe
  // Leave the house dark; only the television and the player's flashlight provide light.
  blackoutMode=true;
  televisionOn=true;
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeUseMedication(JNIEnv*,jclass){
+ std::lock_guard<std::mutex> stateLock(stateMutex);
+ if(!equipmentCollected) return 17;
+ if(medicationUsed) return 16;
+ medicationUsed=true;
+ return 15;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_desttry_game_MainActivity_nativeToggleFlashlight(JNIEnv*,jclass){
  std::lock_guard<std::mutex> stateLock(stateMutex);
