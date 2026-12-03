@@ -168,7 +168,7 @@ class GameOverlay(context: Context) : View(context) {
                     postInvalidateDelayed(35)
                 } else {
                     stage = Stage.BEDROOM
-                    hint = "Вы снова очнулись. В доме темно. Включите фонарик."
+                    hint = "Вы снова очнулись. В доме темно. Найдите кладовую и восстановите электричество."
                 }
             }
             Stage.BEDROOM -> {
@@ -284,6 +284,8 @@ class GameOverlay(context: Context) : View(context) {
                                     stage = Stage.SICKNESS
                                     "Вы забрали вещи. Внезапно вам становится плохо…"
                                 }
+                                13 -> "Автомат щёлкнул. Электричество вернулось, но дом изменился."
+                                14 -> "Электричество уже работает."
                                 else -> "Рядом нет предмета, с которым можно взаимодействовать."
                             }
                         }
