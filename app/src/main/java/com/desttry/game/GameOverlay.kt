@@ -28,6 +28,7 @@ class GameOverlay(context: Context) : View(context) {
     private var lookLastY = 0f
     private var inventoryOpen = false
     private var equipmentCollected = false
+    private var flashlightOn = false
     private var wakeStarted = 0L
     private var mirrorEventStarted = 0L
     private var panicStarted = 0L
@@ -141,6 +142,12 @@ class GameOverlay(context: Context) : View(context) {
                 paint.color = Color.argb(125, 12, 14, 18)
                 canvas.drawCircle(w * .94f, h * .12f, h * .055f, paint)
                 text(canvas, "≡", w * .94f, h * .14f, 25f)
+                if (equipmentCollected) {
+                    paint.color = Color.argb(if (flashlightOn) 225 else 125, 12, 14, 18)
+                    canvas.drawCircle(w * .82f, h * .12f, h * .055f, paint)
+                    text(canvas, if (flashlightOn) "●" else "◉", w * .82f, h * .14f, 22f,
+                        if (flashlightOn) Color.rgb(255, 225, 155) else Color.LTGRAY)
+                }
                 if (inventoryOpen) {
                     panel(canvas, RectF(w * .66f, h * .22f, w * .96f, h * .68f), 235)
                     text(canvas, "КАРМАНЫ", w * .81f, h * .32f, 16f)
@@ -199,6 +206,13 @@ class GameOverlay(context: Context) : View(context) {
                     val y = event.getY(index)
                     if (event.actionMasked == MotionEvent.ACTION_DOWN && x > w * .87f && y < h * .22f) {
                         inventoryOpen = !inventoryOpen
+                    } else if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                        x >= w * .75f && x <= w * .88f && y < h * .22f) {
+                        when (MainActivity.nativeToggleFlashlight()) {
+                            10 -> { flashlightOn = true; hint = "Фонарик включён." }
+                            11 -> { flashlightOn = false; hint = "Фонарик выключен." }
+                            else -> hint = "Сначала найдите фонарик в тумбочке."
+                        }
                     } else if (event.actionMasked == MotionEvent.ACTION_DOWN &&
                         x > w * .76f && y >= h * .40f && y <= h * .60f) {
                         val action = MainActivity.nativeInteract()
