@@ -11,7 +11,7 @@ import kotlin.math.min
 
 /** Touch interaction and cinematic sequence controller for 03:33. */
 class GameOverlay(context: Context) : View(context) {
-    private enum class Stage { MENU, WARNING, WAKE, ALARM, BOTTLE, BEDROOM, MIRROR_EVENT, SICKNESS, BLACKOUT, SECOND_WAKE }
+    private enum class Stage { MENU, WARNING, WAKE, ALARM, BOTTLE, BEDROOM, MIRROR_EVENT, SICKNESS, BLACKOUT, SECOND_WAKE, MONSTER_DEATH }
     private var stage = Stage.MENU
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var downX = 0f
@@ -38,6 +38,7 @@ class GameOverlay(context: Context) : View(context) {
     private var sicknessStarted = 0L
     private var blackoutStarted = 0L
     private var secondWakeStarted = 0L
+    private var monsterDeathStarted = 0L
     private var alarmOff = false
     private var drankWater = false
     private var hint = "Пора идти на кухню."
@@ -264,6 +265,95 @@ class GameOverlay(context: Context) : View(context) {
                 canvas.drawCircle(w * .88f, h * .72f, h * .08f, paint)
                 paint.style = Paint.Style.FILL
                 text(canvas, "ОСМОТРЕТЬСЯ", w * .88f, h * .86f, 10f, Color.LTGRAY)
+                val monsterState = MainActivity.nativeGetRedCactusState()
+                when (monsterState) {
+                    1 -> {
+                        val pulse = (kotlin.math.sin(System.currentTimeMillis() / 175.0) * .5 + .5).toFloat()
+                        paint.color = Color.argb((12 + pulse * 22).toInt(), 90, 0, 5)
+                        canvas.drawRect(0f, 0f, w, h, paint)
+                        text(canvas, "ГДЕ-ТО РЯДОМ СЛЫШНЫ ШАГИ", w * .5f, h * .94f, 13f,
+                            Color.rgb(205, 165, 155))
+                        postInvalidateDelayed(85)
+                    }
+                    2 -> {
+                        val pulse = (kotlin.math.sin(System.currentTimeMillis() / 95.0) * .5 + .5).toFloat()
+                        paint.color = Color.argb((24 + pulse * 42).toInt(), 120, 0, 8)
+                        canvas.drawRect(0f, 0f, w, h, paint)
+                        text(canvas, "НЕ ДВИГАЙСЯ", w * .5f, h * .40f, 24f, Color.rgb(235, 70, 65))
+                        text(canvas, "НЕ СМОТРИ ЕМУ В ГЛАЗА", w * .5f, h * .47f, 16f, Color.WHITE)
+                        postInvalidateDelayed(65)
+                    }
+                    3 -> {
+                        paint.color = Color.argb(95, 205, 210, 220)
+                        for (i in 0..8) {
+                            val y = ((i * 97L + System.currentTimeMillis() / 8L) % h.toLong()).toFloat()
+                            canvas.drawRect(0f, y, w, y + h * .012f, paint)
+                        }
+                        text(canvas, "СИГНАЛ СОРВАЛСЯ", w * .5f, h * .30f, 18f, Color.WHITE)
+                        postInvalidateDelayed(75)
+                    }
+                    4 -> {
+                        monsterDeathStarted = System.currentTimeMillis()
+                        stage = Stage.MONSTER_DEATH
+                        MainActivity.nativeSetPlayerInput(0f, 0f, 0f, 0f)
+                        postInvalidateDelayed(35)
+                    }
+                    5 -> postInvalidateDelayed(110)
+                }
+            }
+            Stage.MONSTER_DEATH -> {
+                val elapsed = System.currentTimeMillis() - monsterDeathStarted
+                paint.color = Color.BLACK
+                canvas.drawRect(0f, 0f, w, h, paint)
+                if (elapsed < 5200L) {
+                    // A cramped death-room tableau: bed, wardrobe and a corridor with a tall silhouette.
+                    paint.color = Color.rgb(19, 20, 23)
+                    canvas.drawRect(w * .08f, h * .10f, w * .92f, h * .76f, paint)
+                    paint.color = Color.rgb(30, 30, 32)
+                    val corridor = android.graphics.Path().apply {
+                        moveTo(w * .34f, h * .20f); lineTo(w * .66f, h * .20f)
+                        lineTo(w * .84f, h * .77f); lineTo(w * .16f, h * .77f); close()
+                    }
+                    canvas.drawPath(corridor, paint)
+                    paint.color = Color.rgb(8, 9, 12)
+                    canvas.drawRect(w * .40f, h * .20f, w * .60f, h * .69f, paint)
+                    paint.color = Color.rgb(42, 38, 35)
+                    canvas.drawRoundRect(RectF(w * .10f, h * .58f, w * .34f, h * .79f), 8f, 8f, paint)
+                    canvas.drawRect(w * .70f, h * .18f, w * .88f, h * .72f, paint)
+                    val lightStrength = if (elapsed < 3100L) 1f else
+                        (1f - (elapsed - 3100L) / 1900f).coerceIn(0f, 1f)
+                    if (lightStrength > 0f) {
+                        paint.color = Color.argb((45f * lightStrength).toInt(), 220, 220, 190)
+                        val beam = android.graphics.Path().apply {
+                            moveTo(w * .46f, h); lineTo(w * .54f, h)
+                            lineTo(w * .63f, h * .23f); lineTo(w * .37f, h * .23f); close()
+                        }
+                        canvas.drawPath(beam, paint)
+                        paint.color = Color.argb((210f * lightStrength).toInt(), 5, 6, 8)
+                        canvas.drawOval(RectF(w * .477f, h * .29f, w * .523f, h * .43f), paint)
+                        canvas.drawRoundRect(RectF(w * .455f, h * .40f, w * .545f, h * .68f), 18f, 18f, paint)
+                        canvas.drawRect(w * .465f, h * .62f, w * .485f, h * .78f, paint)
+                        canvas.drawRect(w * .515f, h * .62f, w * .535f, h * .78f, paint)
+                    }
+                    text(canvas, "ТЫ НЕ ОДИН В ЭТОЙ КОМНАТЕ", w * .5f, h * .91f, 13f, Color.LTGRAY)
+                } else if (elapsed < 6800L) {
+                    paint.color = Color.argb(210, 4, 0, 3)
+                    canvas.drawRect(0f, 0f, w, h, paint)
+                    text(canvas, "НЕ СМОТРИ", w * .5f, h * .48f, 28f, Color.rgb(175, 35, 40))
+                    text(canvas, "03:33", w * .5f, h * .56f, 17f, Color.GRAY)
+                } else {
+                    MainActivity.nativeResetGame()
+                    equipmentCollected = false
+                    flashlightOn = false
+                    medicationUsed = false
+                    selectedInventoryItem = -1
+                    inventoryOpen = false
+                    medicationEffectStarted = 0L
+                    panicStarted = 0L
+                    hint = "Пора идти на кухню."
+                    stage = Stage.MENU
+                }
+                postInvalidateDelayed(45)
             }
         }
     }
@@ -381,7 +471,7 @@ class GameOverlay(context: Context) : View(context) {
                             panicStarted = System.currentTimeMillis()
                             hint = "Дверь ванной захлопнулась. Не оборачивайтесь. Осмотритесь в спальне."
                         }
-                        Stage.SICKNESS, Stage.BLACKOUT, Stage.SECOND_WAKE -> Unit
+                        Stage.SICKNESS, Stage.BLACKOUT, Stage.SECOND_WAKE, Stage.MONSTER_DEATH -> Unit
                         else -> Unit
                     }
                 }
