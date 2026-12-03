@@ -59,6 +59,6 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)
         @JvmStatic private external fun nativeRenderFrame()
         @JvmStatic external fun nativeSetPlayerInput(x: Float, y: Float, lookX: Float, lookY: Float)
-        @JvmStatic external fun nativeInteract(): Boolean
+        @JvmStatic external fun nativeInteract(): Int
     }
 }
