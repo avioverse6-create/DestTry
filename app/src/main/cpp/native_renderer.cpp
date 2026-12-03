@@ -89,7 +89,10 @@ void addItem(float x,float y,float z,float sx,float sy,float sz,std::array<float
 void createRoom(){
  // One coherent bedroom blockout: floor, four walls, bed, bedside table and 03:33 alarm clock.
  addItem(0,-.12f,0,8,.24f,8,{.20f,.16f,.13f,1});
- addItem(0,1.65f,-4,8,3.3f,.18f,{.30f,.24f,.20f,1});
+ // Back wall is split around a real doorway; the corridor continues into the house.
+ addItem(-2.35f,1.65f,-4,3.3f,3.3f,.18f,{.30f,.24f,.20f,1});
+ addItem(2.35f,1.65f,-4,3.3f,3.3f,.18f,{.30f,.24f,.20f,1});
+ addItem(0,2.95f,-4,1.4f,.7f,.18f,{.30f,.24f,.20f,1});
  addItem(-4,1.65f,0,.18f,3.3f,8,{.26f,.20f,.17f,1});
  addItem(4,1.65f,0,.18f,3.3f,8,{.26f,.20f,.17f,1});
  addItem(0,3.3f,0,8,.18f,8,{.13f,.12f,.12f,1});
@@ -100,9 +103,28 @@ void createRoom(){
  addItem(1.05f,.91f,-2.15f,.76f,.08f,.70f,{.34f,.21f,.13f,1});
  addItem(1.05f,1.06f,-2.15f,.25f,.18f,.18f,{.16f,.12f,.10f,1});
  addItem(1.05f,1.065f,-2.045f,.17f,.11f,.012f,{.95f,.20f,.12f,1});
- // Door frame and dark opening at the far wall.
- addItem(2.65f,1.05f,-3.88f,.95f,2.1f,.08f,{.12f,.075f,.055f,1});
- addItem(2.65f,1.05f,-3.82f,.78f,1.92f,.025f,{.035f,.028f,.025f,1});
+ // Door casing, corridor floor, ceiling and warm wood trim.
+ addItem(-.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
+ addItem(.78f,1.05f,-3.88f,.12f,2.1f,.16f,{.16f,.095f,.06f,1});
+ addItem(0,-.12f,-8,2.2f,.24f,8.0f,{.16f,.125f,.10f,1});
+ addItem(-1.05f,1.65f,-8,.18f,3.3f,8.0f,{.24f,.19f,.15f,1});
+ addItem(1.05f,1.65f,-8,.18f,3.3f,8.0f,{.24f,.19f,.15f,1});
+ addItem(0,3.3f,-8,2.2f,.18f,8.0f,{.12f,.105f,.095f,1});
+ // Soft ceiling light in the corridor, represented by a warm fixture and its housing.
+ addItem(0,3.12f,-7.0f,.42f,.08f,.52f,{.72f,.55f,.34f,1});
+ // Opening into a compact kitchen at the end of the hall.
+ addItem(-2.0f,1.65f,-12,2.0f,3.3f,.18f,{.28f,.22f,.18f,1});
+ addItem(2.0f,1.65f,-12,2.0f,3.3f,.18f,{.28f,.22f,.18f,1});
+ addItem(0,2.95f,-12,2.0f,.7f,.18f,{.28f,.22f,.18f,1});
+ addItem(0,-.12f,-15,6.0f,.24f,6.0f,{.18f,.15f,.12f,1});
+ addItem(-3.0f,1.65f,-15,.18f,3.3f,6.0f,{.25f,.20f,.17f,1});
+ addItem(3.0f,1.65f,-15,.18f,3.3f,6.0f,{.25f,.20f,.17f,1});
+ addItem(0,3.3f,-15,6.0f,.18f,6.0f,{.12f,.105f,.095f,1});
+ // Kitchen cabinets and counter silhouette.
+ addItem(-1.75f,.85f,-16.8f,1.8f,1.7f,.48f,{.25f,.16f,.10f,1});
+ addItem(-1.75f,1.72f,-16.8f,1.9f,.12f,.55f,{.42f,.34f,.26f,1});
+ addItem(1.35f,.48f,-14.5f,1.25f,.96f,.9f,{.20f,.16f,.13f,1});
+ addItem(1.35f,1.0f,-14.5f,1.3f,.08f,.94f,{.38f,.31f,.24f,1});
 }
 void drawCube(const DrawItem&i,const Mat4&vp){
  glUniformMatrix4fv(mvpLocation,1,GL_FALSE,vp.data()); glUniform4fv(colorLocation,1,i.color.data());
@@ -132,7 +154,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_desttry_game_MainActivity_nativeRende
  float rightX=std::cos(yaw),rightZ=std::sin(yaw);
  cameraX+=(rightX*moveX+forwardX*moveY)*1.8f*dt;
  cameraZ+=(rightZ*moveX+forwardZ*moveY)*1.8f*dt;
- cameraX=std::clamp(cameraX,-3.45f,3.45f); cameraZ=std::clamp(cameraZ,-3.45f,3.45f);
+ cameraZ=std::clamp(cameraZ,-17.2f,3.45f);
+ // Simple room-aware bounds keep the player inside the connected bedroom, hall and kitchen.
+ float sideLimit = cameraZ > -4.25f ? 3.45f : (cameraZ > -12.1f ? .72f : 2.45f);
+ cameraX=std::clamp(cameraX,-sideLimit,sideLimit);
  glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT); glUseProgram(program);
  GLint vp[4]={0,0,1,1}; glGetIntegerv(GL_VIEWPORT,vp);
  Mat4 proj=perspective(1.12f,static_cast<float>(vp[2])/static_cast<float>(std::max(vp[3],1)),.08f,40.0f);
